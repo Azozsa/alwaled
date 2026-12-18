@@ -380,8 +380,7 @@
 
         const galEl = document.getElementById('setHeroGallery');
         if (galEl && galEl.value.trim()) {
-          const lines = galEl.value.split('
-').map(x => x.trim()).filter(Boolean);
+          const lines = galEl.value.split('\n').map(x => x.trim()).filter(Boolean);
           const outLines = [];
           for (let i = 0; i < lines.length; i++) {
             const line = lines[i];
@@ -396,8 +395,7 @@
             outLines.push(nextUrl);
             await sleep(450);
           }
-          galEl.value = outLines.join('
-');
+          galEl.value = outLines.join('\n');
         }
 
         if (statusEl) {
