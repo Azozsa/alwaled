@@ -31,7 +31,7 @@
     .fab-wrap { position: fixed; bottom: 20px; left: 20px; z-index: 9999; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
     .fab-main { width: 58px; height: 58px; border-radius: 50%; background: var(--g); color: #fff; font-size: 24px; border: 0; box-shadow: 0 10px 26px rgba(11,143,91,.35); cursor: pointer; display: flex; align-items: center; justify-content: center; transition: transform .2s; }
     .fab-main:hover { transform: scale(1.06); }
-    .chat-menu { display: none; flex-direction: column; gap: 8px; background: #fff; padding: 10px; border-radius: 18px; box-shadow: 0 14px 35px rgba(0,0,0,.18); border: 1px solid #dcebe3; min-width: 205px; }
+    .chat-menu { display: none; flex-direction: column; gap: 8px; background: #fff; padding: 10px; border-radius: 18px; box-shadow: 0 14px 35px rgba(0,0,0,.18); border: 1px solid #dcebe3; min-width: 210px; }
     .chat-menu.open { display: flex; }
   </style>
 </head>
@@ -46,7 +46,7 @@
           <img id="siteLogoImg" alt="مؤسسة الوليد للإنسانية" class="w-full h-full object-contain p-1.5" src="https://blogger.googleusercontent.com/img/a/AVvXsEgq3oR0PP04e7mdqe9gJXhPbNaMr8McinjJh35Dg7Sn-rpttJIZMWzr0czfd692jMHvfQqtnh1i9TaIEfZLlb4vu7pE7dgWdUm7pQaBebbhn_2UnO8O88UQ-D70_0hBJJJHMb7agIBGnajVFFPrXaYkWXoLbHJpB3s65Ml8GjnIUa05VmsBRZ5s4UoF0z-E=rw"/>
         </div>
         <div class="min-w-0">
-          <h2 class="text-xs sm:text-sm font-black text-gray-900 leading-tight truncate">مؤسسة الوليد للإنسانية</h2>
+          <h2 id="headerOrgName" class="text-xs sm:text-sm font-black text-gray-900 leading-tight truncate">مؤسسة الوليد للإنسانية</h2>
           <p class="text-[10px] text-[#0b8f5b] font-bold">البوابة الإلكترونية</p>
         </div>
       </a>
@@ -117,6 +117,18 @@
       <div class="text-center border-b border-white/20 pb-5 mb-6">
         <h2 data-i18n="portalTitle" class="text-2xl sm:text-3xl font-black mb-2">البوابة الإلكترونية للطلبات</h2>
         <p data-i18n="portalDesc" class="text-xs sm:text-sm text-green-50">تقديم طلب جديد، شكوى، مساهمة أو الاستعلام عن حالة طلبك</p>
+      </div>
+
+      <div id="notifPromptCard" class="mb-6 rounded-2xl p-4 bg-white/95 text-slate-900 shadow-lg border-2 border-[#d9be7c] flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <img id="notifCardLogo" src="https://blogger.googleusercontent.com/img/a/AVvXsEgq3oR0PP04e7mdqe9gJXhPbNaMr8McinjJh35Dg7Sn-rpttJIZMWzr0czfd692jMHvfQqtnh1i9TaIEfZLlb4vu7pE7dgWdUm7pQaBebbhn_2UnO8O88UQ-D70_0hBJJJHMb7agIBGnajVFFPrXaYkWXoLbHJpB3s65Ml8GjnIUa05VmsBRZ5s4UoF0z-E=rw" alt="شعار المؤسسة" class="w-12 h-12 rounded-2xl object-contain bg-green-50 p-1.5 border flex-shrink-0" />
+          <div>
+            <div class="text-xs font-black text-[#0b8f5b]" id="notifCardOrg">مؤسسة الوليد للإنسانية</div>
+            <div class="text-sm font-black text-slate-900">فعّل إشعارات المؤسسة الفورية</div>
+            <div id="notifCardSub" class="text-[11px] text-slate-600">ليصلك إشعار فوري باسم المؤسسة وشعارها فور قبول طلبك أو وصول رسالة أو منشور جديد.</div>
+          </div>
+        </div>
+        <button type="button" onclick="enableOrgNotifications()" id="enableNotifBtn" class="px-4 py-2.5 rounded-xl bg-[#0b8f5b] hover:bg-[#066b45] text-white font-black text-xs whitespace-nowrap shadow">🔔 تفعيل الإشعارات</button>
       </div>
 
       <div class="grid grid-cols-2 gap-3 mb-6">
@@ -216,7 +228,7 @@
 
   <div class="fab-wrap">
     <div id="chatMenu" class="chat-menu">
-      <a id="openChatPageLink" href="/chat.html" target="_blank" class="w-full py-2.5 px-3 rounded-xl bg-[#0b8f5b] text-white font-bold text-xs flex items-center justify-center gap-2">
+      <a id="openChatPageLink" href="/chat.html" class="w-full py-2.5 px-3 rounded-xl bg-[#0b8f5b] text-white font-bold text-xs flex items-center justify-center gap-2">
         <span>💬</span> <span data-i18n="liveChatOpt">صفحة المراسلة والإشعارات</span>
       </a>
       <a id="menuWaBtn" href="https://wa.me/966543373564" target="_blank" class="wa-target w-full py-2.5 px-3 rounded-xl bg-[#25D366] text-[#073b21] font-black text-xs flex items-center justify-center gap-2">
@@ -229,10 +241,83 @@
   <script>
     const urlParams = new URLSearchParams(window.location.search);
     let LANG = urlParams.get('lang') === 'en' ? 'en' : 'ar';
-    let SITE_CONFIG = { isYemenIP: false, isYemenForm: false, whatsapp: '966543373564', posts: [] };
+    let SITE_CONFIG = {
+      isYemenIP: false,
+      isYemenForm: false,
+      whatsapp: '966543373564',
+      orgNameAr: 'مؤسسة الوليد للإنسانية',
+      logoUrl: 'https://blogger.googleusercontent.com/img/a/AVvXsEgq3oR0PP04e7mdqe9gJXhPbNaMr8McinjJh35Dg7Sn-rpttJIZMWzr0czfd692jMHvfQqtnh1i9TaIEfZLlb4vu7pE7dgWdUm7pQaBebbhn_2UnO8O88UQ-D70_0hBJJJHMb7agIBGnajVFFPrXaYkWXoLbHJpB3s65Ml8GjnIUa05VmsBRZ5s4UoF0z-E=rw',
+      posts: [],
+      broadcasts: []
+    };
+
     const CHAT_SID = localStorage.getItem('chat_sid') || ('v_' + Math.random().toString(36).slice(2, 10));
     localStorage.setItem('chat_sid', CHAT_SID);
-    document.getElementById('openChatPageLink').href = `/chat.html?sid=${encodeURIComponent(CHAT_SID)}&lang=${LANG}`;
+    let lastBroadcastId = localStorage.getItem('last_broadcast_id') || '';
+    let lastSeenChatCount = 0;
+
+    function getActiveSessionId() {
+      return localStorage.getItem('user_req_id') || CHAT_SID;
+    }
+
+    function updateChatLinks() {
+      const sid = getActiveSessionId();
+      document.getElementById('openChatPageLink').href = `/chat.html?sid=${encodeURIComponent(sid)}&lang=${LANG}`;
+    }
+    updateChatLinks();
+
+    function playAlertTone() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(784, ctx.currentTime);
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.18);
+      } catch (_) {}
+    }
+
+    async function enableOrgNotifications() {
+      if (!('Notification' in window)) {
+        document.getElementById('notifCardSub').textContent = 'تم تفعيل التنبيهات الصوتية والداخلية على هذه الصفحة.';
+        return;
+      }
+      const perm = await Notification.requestPermission();
+      updateNotifCardState();
+      if (perm === 'granted') {
+        playAlertTone();
+        new Notification(SITE_CONFIG.orgNameAr, {
+          body: 'تم تفعيل إشعارات المؤسسة بنجاح؛ ستصلك إشعارات القبول والرسائل والمنشورات الجديدة.',
+          icon: SITE_CONFIG.logoUrl
+        });
+      }
+    }
+
+    function updateNotifCardState() {
+      const btn = document.getElementById('enableNotifBtn');
+      if ('Notification' in window && Notification.permission === 'granted') {
+        btn.textContent = '✅ الإشعارات مفعلة';
+        btn.className = 'px-4 py-2 rounded-xl bg-emerald-100 text-emerald-900 font-black text-xs whitespace-nowrap';
+      }
+    }
+
+    function pushOrgNotification(title, body, targetUrl) {
+      playAlertTone();
+      if ('Notification' in window && Notification.permission === 'granted') {
+        const n = new Notification(`${SITE_CONFIG.orgNameAr} • ${title}`, {
+          body: body || '',
+          icon: SITE_CONFIG.logoUrl
+        });
+        n.onclick = () => {
+          window.focus();
+          if (targetUrl) window.location.href = targetUrl;
+        };
+      }
+    }
 
     const I18N = {
       ar: {
@@ -268,7 +353,7 @@
     function applyLangUI() {
       document.documentElement.lang = LANG;
       document.documentElement.dir = LANG === 'en' ? 'ltr' : 'rtl';
-      document.getElementById('openChatPageLink').href = `/chat.html?sid=${encodeURIComponent(CHAT_SID)}&lang=${LANG}`;
+      updateChatLinks();
       document.querySelectorAll('[data-i18n]').forEach(el => {
         const k = el.getAttribute('data-i18n');
         if (I18N[LANG][k]) el.textContent = I18N[LANG][k];
@@ -315,12 +400,56 @@
 
     function applySiteMedia(s) {
       if (!s) return;
-      if (s.logoUrl) document.getElementById('siteLogoImg').src = s.logoUrl;
+      if (s.orgNameAr) {
+        SITE_CONFIG.orgNameAr = s.orgNameAr;
+        document.getElementById('headerOrgName').textContent = s.orgNameAr;
+        document.getElementById('notifCardOrg').textContent = s.orgNameAr;
+      }
+      if (s.logoUrl) {
+        SITE_CONFIG.logoUrl = s.logoUrl;
+        document.getElementById('siteLogoImg').src = s.logoUrl;
+        document.getElementById('notifCardLogo').src = s.logoUrl;
+      }
       if (s.faviconUrl) document.getElementById('siteFavicon').href = s.faviconUrl;
       if (s.heroImg) document.getElementById('heroImg').src = s.heroImg;
       if (s.workImg1) document.getElementById('workImg1').src = s.workImg1;
       if (s.workImg2) document.getElementById('workImg2').src = s.workImg2;
       if (s.workImg3) document.getElementById('workImg3').src = s.workImg3;
+    }
+
+    function checkIncomingBroadcasts(broadcasts) {
+      if (!Array.isArray(broadcasts) || !broadcasts.length) return;
+      const latest = broadcasts[0];
+      if (!lastBroadcastId) {
+        lastBroadcastId = latest.id;
+        localStorage.setItem('last_broadcast_id', latest.id);
+        return;
+      }
+      if (latest.id !== lastBroadcastId) {
+        lastBroadcastId = latest.id;
+        localStorage.setItem('last_broadcast_id', latest.id);
+        const myReqId = localStorage.getItem('user_req_id') || '';
+        const isRelevant = !latest.targetSid || latest.targetSid === myReqId || latest.targetSid === CHAT_SID;
+        if (isRelevant) {
+          pushOrgNotification(latest.title || 'إشعار جديد', latest.body || '', latest.url || '/');
+        }
+      }
+    }
+
+    async function pollUserChatNotifications() {
+      const sid = getActiveSessionId();
+      try {
+        const res = await fetch('/api/chat?sid=' + encodeURIComponent(sid));
+        const data = await res.json();
+        const msgs = Array.isArray(data.messages) ? data.messages : [];
+        if (lastSeenChatCount > 0 && msgs.length > lastSeenChatCount) {
+          const newest = msgs[msgs.length - 1];
+          if (newest && newest.sender === 'admin') {
+            pushOrgNotification('رسالة جديدة من الإدارة', newest.text || 'لديك رسالة جديدة', `/chat.html?sid=${encodeURIComponent(sid)}&lang=${LANG}`);
+          }
+        }
+        lastSeenChatCount = msgs.length;
+      } catch (_) {}
     }
 
     async function loadConfig() {
@@ -330,6 +459,7 @@
         SITE_CONFIG.isYemenIP = data.isYemen === true;
         SITE_CONFIG.whatsapp = data.settings.whatsapp || '966543373564';
         SITE_CONFIG.posts = data.posts || [];
+        SITE_CONFIG.broadcasts = data.broadcasts || [];
         document.getElementById('footerPhone').textContent = data.settings.phone || '+966-11-211-0000';
         const kw = LANG === 'en' ? data.settings.keywordsEn : data.settings.keywordsAr;
         const desc = LANG === 'en' ? data.settings.descriptionEn : data.settings.descriptionAr;
@@ -338,6 +468,7 @@
         applySiteMedia(data.settings);
         updateWhatsAppVisibility();
         applyLangUI();
+        checkIncomingBroadcasts(SITE_CONFIG.broadcasts);
       } catch (e) { console.error(e); }
     }
 
@@ -375,7 +506,11 @@
       const data = await res.json();
       btn.disabled = false;
       if (data.item) {
-        status.innerHTML = `<span class="text-green-700">تم تسجيل الطلب بنجاح! رقم الطلب: <b dir="ltr">${data.item.id}</b></span>`;
+        localStorage.setItem('user_req_id', data.item.id);
+        lastSeenChatCount = 0;
+        updateChatLinks();
+        document.getElementById('notifPromptCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        status.innerHTML = `<span class="text-green-700">تم تسجيل الطلب بنجاح! رقم الطلب: <b dir="ltr">${data.item.id}</b> — فعّل الإشعارات بالأعلى ليصلك إشعار القبول فوراً.</span>`;
         switchMainTab('search');
         document.getElementById('searchNationalId').value = data.item.id;
         searchClient();
@@ -397,6 +532,8 @@
       const data = await res.json();
       if (!data.items || !data.items.length) { box.innerHTML = '<p class="text-center text-red-600 font-bold">لم يتم العثور على طلب.</p>'; return; }
       box.innerHTML = data.items.map(it => {
+        localStorage.setItem('user_req_id', it.id);
+        updateChatLinks();
         const dec = formatDecisionLabel(it.status);
         const isYem = data.isYemen || isYemenBlocked() || it.nationality === 'اليمن' || String(it.whatsapp || '').replace(/\D/g, '').startsWith('967');
         const waBtn = isYem ? '' : `<a href="https://wa.me/${SITE_CONFIG.whatsapp}?text=${encodeURIComponent('متابعة طلب: ' + it.id)}" target="_blank" class="px-4 py-2 rounded-xl bg-[#25D366] text-[#073b21] font-black text-xs">واتساب</a>`;
@@ -419,7 +556,8 @@
           </div>
           ${it.adminNote ? `<div class="p-2.5 rounded-xl bg-white border text-xs text-gray-700"><b>ملاحظات الإدارة:</b> ${it.adminNote}</div>` : ''}
           <div class="flex flex-wrap gap-2 pt-1">
-            <a href="${chatRoomHref}" target="_blank" class="px-4 py-2 rounded-xl bg-[#0b8f5b] text-white font-black text-xs">💬 فتح صفحة المراسلة والإشعارات</a>
+            <a href="${chatRoomHref}" class="px-4 py-2 rounded-xl bg-[#0b8f5b] text-white font-black text-xs">💬 فتح صفحة المراسلة والإشعارات</a>
+            <button type="button" onclick="enableOrgNotifications()" class="px-4 py-2 rounded-xl bg-amber-400 text-slate-950 font-black text-xs">🔔 تفعيل الإشعارات</button>
             ${waBtn}
           </div>
         </div>`;
@@ -461,7 +599,13 @@
     }
 
     function toggleChatMenu() { document.getElementById('chatMenu').classList.toggle('open'); }
+    updateNotifCardState();
     loadConfig();
+    pollUserChatNotifications();
+    setInterval(() => {
+      loadConfig();
+      pollUserChatNotifications();
+    }, 4000);
   </script>
 </body>
 </html>
