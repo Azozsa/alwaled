@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>صفحة المراسلة والإشعارات</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: 'Cairo', sans-serif; background: #efeae2; margin: 0; }
+    .chat-shell { max-width: 920px; margin: 0 auto; height: 100dvh; display: flex; flex-direction: column; background: #f8fafc; box-shadow: 0 10px 40px rgba(0,0,0,.1); }
+    .messages-area { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; background-image: radial-gradient(#cbd5e1 0.6px, transparent 0.6px); background-size: 16px 16px; }
+    .bubble-admin { align-self: flex-start; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px 16px 16px 4px; max-width: 82%; padding: 10px 14px; }
+    .bubble-user { align-self: flex-end; background: #dcfce7; border: 1px solid #bbf7d0; border-radius: 16px 16px 4px 16px; max-width: 82%; padding: 10px 14px; }
+  </style>
+</head>
+<body>
+  <div class="chat-shell">
+    <header class="bg-[#0b8f5b] text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2 shadow">
+      <div class="flex items-center gap-3">
+        <a href="/index.html" class="px-2.5 py-1 rounded-lg bg-white/15 text-xs font-bold">→ الرئيسية</a>
+        <div>
+          <div class="font-black text-sm sm:text-base" id="roomTitle">غرفة المراسلة المباشرة</div>
+          <div class="text-[11px] text-green-100" id="roomMeta">متصل • إشعارات فورية</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="notifBtn" onclick="enableNotifications()" class="px-3 py-1.5 rounded-xl bg-amber-400 text-slate-900 font-black text-xs">🔔 ربط الإشعارات</button>
+        <select id="adminRoomSelect" onchange="switchRoom(this.value)" style="display:none;" class="p-1.5 rounded-xl text-slate-900 text-xs font-bold"></select>
+      </div>
+    </header>
+
+    <div id="notifBanner" class="bg-amber-50 border-b border-amber-200 px-4 py-2 text-xs text-amber-900 flex justify-between items-center">
+      <span id="notifStatusText">فعّل إشعارات المتصفح ليصلك تنبيه فوري عند وصول أي رسالة جديدة.</span>
+      <button onclick="enableNotifications()" class="underline font-black">تفعيل الآن</button>
+    </div>
+
+    <main id="messagesArea" class="messages-area"></main>
+
+    <div id="attachmentPreview" style="display:none;" class="px-4 py-2 bg-slate-100 border-t flex items-center justify-between gap-2 text-xs">
+      <span id="attachmentLabel" class="font-bold text-slate-700 truncate"></span>
+      <button onclick="clearAttachment()" class="text-red-600 font-black">إلغاء المرفق ✕</button>
+    </div>
+
+    <footer class="bg-white border-t p-2.5 sm:p-3 flex items-center gap-2">
+      <input id="mediaInput" type="file" accept="image/*,video/*,audio/*" onchange="handleFileSelect(event)" class="hidden" />
+      <button type="button" onclick="document.getElementById('mediaInput').click()" title="رفع صورة أو فيديو" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">📎</button>
+      <button type="button" id="recBtn" onclick="toggleAudioRecord()" title="تسجيل صوت" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">🎤</button>
+      <span id="recTimer" class="text-xs font-black text-red-600 hidden">00:00</span>
+      <input id="msgInput" type="text" onkeydown="if(event.key==='Enter') sendMessage()" class="flex-1 p-2.5 border rounded-xl text-sm bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0b8f5b]" placeholder="اكتب رسالتك هنا..." />
+      <button type="button" onclick="sendMessage()" class="px-4 py-2.5 rounded-xl bg-[#0b8f5b] hover:bg-[#066b45] text-white font-black text-sm">إرسال</button>
+    </footer>
+  </div>
+
+  <script>
+    const qs = new URLSearchParams(window.location.search);
+    const isAdmin = qs.get('role') === 'admin';
+    const adminPass = qs.get('pass') || localStorage.getItem('admin_chat_pass') || 'Admin@2026';
+    if (isAdmin && qs.get('pass')) localStorage.setItem('admin_chat_pass', qs.get('pass'));
+
+    let sid = qs.get('sid') || localStorage.getItem('chat_sid') || ('v_' + Math.random().toString(36).slice(2, 10));
+    if (!isAdmin) localStorage.setItem('chat_sid', sid);
+
+    let lastSeenCount = 0;
+    let pendingMedia = null;
+    let mediaRecorder = null;
+    let audioChunks = [];
+    let recInterval = null;
+    let recSeconds = 0;
+
+    document.getElementById('roomTitle').textContent = isAdmin
+      ? `إدارة المراسلة • غرفة: ${sid}`
+      : `المراسلة المباشرة • رقم الجلسة/الطلب: ${sid}`;
+
+    function playAlertTone() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(784, ctx.currentTime);
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.18);
+      } catch (_) {}
+    }
+
+    async function enableNotifications() {
+      if (!('Notification' in window)) {
+        alert('المتصفح لا يدعم الإشعارات الخارجية، سيتم تفعيل التنبيهات الداخلية والصوتية.');
+        document.getElementById('notifStatusText').textContent = 'التنبيهات الصوتية والداخلية مفعّلة.';
+        return;
+      }
+      const perm = await Notification.requestPermission();
+      if (perm === 'granted') {
+        document.getElementById('notifBanner').classList.add('hidden');
+        new Notification('تم ربط الإشعارات بنجاح', { body: 'ستصلك إشعارات فورية عند وصول رسائل جديدة.' });
+      } else {
+        document.getElementById('notifStatusText').textContent = 'لم يتم منح إذن إشعارات المتصفح؛ ستصلك التنبيهات داخل الصفحة.';
+      }
+    }
+
+    function triggerNewMessageAlert(msg) {
+      playAlertTone();
+      if ('Notification' in window && Notification.permission === 'granted') {
+        const preview = msg.text || (msg.mediaType === 'audio' ? 'رسالة صوتية' : (msg.mediaType === 'video' ? 'مقطع فيديو' : 'صورة مرفقة'));
+        new Notification(msg.sender === 'admin' ? 'رسالة جديدة من الإدارة' : 'رسالة جديدة من العميل', {
+          body: preview
+        });
+      }
+    }
+
+    function clearAttachment() {
+      pendingMedia = null;
+      document.getElementById('mediaInput').value = '';
+      document.getElementById('attachmentPreview').style.display = 'none';
+      document.getElementById('attachmentLabel').textContent = '';
+    }
+
+    function handleFileSelect(ev) {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      if (file.size > 4 * 1024 * 1024) {
+        alert('حجم الملف كبير؛ يُفضل اختيار ملف أقل من 4 ميجابايت لضمان سرعة الحفظ.');
+        clearAttachment();
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        let mediaType = 'file';
+        if (file.type.startsWith('image/')) mediaType = 'image';
+        else if (file.type.startsWith('video/')) mediaType = 'video';
+        else if (file.type.startsWith('audio/')) mediaType = 'audio';
+        pendingMedia = { mediaType, mediaData: reader.result, mediaName: file.name, duration: '' };
+        document.getElementById('attachmentLabel').textContent = `مرفق جاهز: ${file.name}`;
+        document.getElementById('attachmentPreview').style.display = 'flex';
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function toggleAudioRecord() {
+      const recBtn = document.getElementById('recBtn');
+      const recTimer = document.getElementById('recTimer');
+      if (mediaRecorder && mediaRecorder.state === 'recording') {
+        mediaRecorder.stop();
+        clearInterval(recInterval);
+        recTimer.classList.add('hidden');
+        recBtn.classList.remove('bg-red-600', 'text-white');
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        audioChunks = [];
+        recSeconds = 0;
+        mediaRecorder = new MediaRecorder(stream);
+        mediaRecorder.ondataavailable = e => { if (e.data.size > 0) audioChunks.push(e.data); };
+        mediaRecorder.onstop = () => {
+          stream.getTracks().forEach(t => t.stop());
+          const blob = new Blob(audioChunks, { type: 'audio/webm' });
+          const durStr = `${String(Math.floor(recSeconds / 60)).padStart(2, '0')}:${String(recSeconds % 60).padStart(2, '0')}`;
+          const reader = new FileReader();
+          reader.onload = () => {
+            pendingMedia = {
+              mediaType: 'audio',
+              mediaData: reader.result,
+              mediaName: `voice_${Date.now()}.webm`,
+              duration: durStr
+            };
+            document.getElementById('attachmentLabel').textContent = `تسجيل صوتي جاهز (${durStr})`;
+            document.getElementById('attachmentPreview').style.display = 'flex';
+          };
+          reader.readAsDataURL(blob);
+        };
+        mediaRecorder.start();
+        recBtn.classList.add('bg-red-600', 'text-white');
+        recTimer.textContent = '00:00';
+        recTimer.classList.remove('hidden');
+        recInterval = setInterval(() => {
+          recSeconds++;
+          recTimer.textContent = `${String(Math.floor(recSeconds / 60)).padStart(2, '0')}:${String(recSeconds % 60).padStart(2, '0')}`;
+        }, 1000);
+      } catch (_) {
+        alert('تعذر الوصول إلى الميكروفون. تأكد من السماح بالصوت في المتصفح.');
+      }
+    }
+
+    function renderMedia(m) {
+      if (!m.mediaData) return '';
+      if (m.mediaType === 'image') {
+        return `<img src="${m.mediaData}" alt="${m.mediaName || 'image'}" class="max-w-xs rounded-xl mt-1.5 border" />`;
+      }
+      if (m.mediaType === 'video') {
+        return `<video src="${m.mediaData}" controls class="max-w-xs rounded-xl mt-1.5 border"></video>`;
+      }
+      if (m.mediaType === 'audio') {
+        return `<div class="mt-1.5"><audio src="${m.mediaData}" controls class="max-w-full"></audio>${m.duration ? `<span class="text-[10px] text-slate-500">المدة: ${m.duration}</span>` : ''}</div>`;
+      }
+      return `<a href="${m.mediaData}" download="${m.mediaName || 'file'}" class="inline-block mt-1.5 text-xs underline font-bold">تحميل المرفق: ${m.mediaName || 'ملف'}</a>`;
+    }
+
+    function renderMessages(msgs) {
+      const area = document.getElementById('messagesArea');
+      if (!msgs.length) {
+        area.innerHTML = '<div class="text-center text-xs text-slate-500 my-auto bg-white/80 py-3 px-4 rounded-2xl self-center">ابدأ المراسلة الآن؛ يمكنك إرسال نص أو صورة أو فيديو أو تسجيل صوتي.</div>';
+        return;
+      }
+      area.innerHTML = msgs.map(m => {
+        const mine = isAdmin ? (m.sender === 'admin') : (m.sender === 'user');
+        const senderLabel = m.sender === 'admin' ? 'الإدارة' : 'المستخدم';
+        const timeStr = m.time ? new Date(m.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+        return `<div class="${mine ? 'bubble-user' : 'bubble-admin'}">
+          <div class="text-[10px] font-bold text-slate-500 mb-0.5">${senderLabel} • ${timeStr}</div>
+          ${m.text ? `<div class="text-sm text-slate-900 whitespace-pre-line">${m.text}</div>` : ''}
+          ${renderMedia(m)}
+        </div>`;
+      }).join('');
+      area.scrollTop = area.scrollHeight;
+    }
+
+    async function loadMessages(checkNotify = false) {
+      const res = await fetch('/api/chat?sid=' + encodeURIComponent(sid));
+      const data = await res.json();
+      const msgs = Array.isArray(data.messages) ? data.messages : [];
+      if (checkNotify && msgs.length > lastSeenCount && lastSeenCount > 0) {
+        const newest = msgs[msgs.length - 1];
+        const isIncoming = isAdmin ? newest.sender !== 'admin' : newest.sender === 'admin';
+        if (isIncoming) triggerNewMessageAlert(newest);
+      }
+      lastSeenCount = msgs.length;
+      renderMessages(msgs);
+    }
+
+    async function sendMessage() {
+      const inp = document.getElementById('msgInput');
+      const text = inp.value.trim();
+      if (!text && !pendingMedia) return;
+
+      const payload = {
+        sid,
+        text,
+        mediaType: pendingMedia ? pendingMedia.mediaType : '',
+        mediaData: pendingMedia ? pendingMedia.mediaData : '',
+        mediaName: pendingMedia ? pendingMedia.mediaName : '',
+        duration: pendingMedia ? pendingMedia.duration : ''
+      };
+
+      inp.value = '';
+      clearAttachment();
+
+      if (isAdmin) {
+        await fetch('/api/admin/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + adminPass },
+          body: JSON.stringify(payload)
+        });
+      } else {
+        await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+      }
+      await loadMessages(false);
+    }
+
+    async function initAdminRooms() {
+      if (!isAdmin) return;
+      const sel = document.getElementById('adminRoomSelect');
+      sel.style.display = 'block';
+      const res = await fetch('/api/admin/data', { headers: { 'Authorization': 'Bearer ' + adminPass } });
+      if (!res.ok) return;
+      const d = await res.json();
+      const roomIds = Object.keys(d.chats || {});
+      if (!roomIds.includes(sid)) roomIds.unshift(sid);
+      sel.innerHTML = roomIds.map(id => `<option value="${id}" ${id === sid ? 'selected' : ''}>غرفة: ${id}</option>`).join('');
+    }
+
+    function switchRoom(newSid) {
+      sid = newSid;
+      lastSeenCount = 0;
+      document.getElementById('roomTitle').textContent = `إدارة المراسلة • غرفة: ${sid}`;
+      loadMessages(false);
+    }
+
+    initAdminRooms();
+    loadMessages(false);
+    setInterval(() => loadMessages(true), 3000);
+  </script>
+</body>
+</html>
