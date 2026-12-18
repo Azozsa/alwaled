@@ -877,11 +877,3 @@ export default {
     return assetRes;
   }
 };
-```[cite: 6]
-
-### تذكير سريع قبل النشر
-* تأكد من وجود ملف `sw.js` في جذر المستودع.
-* أضف المتغيرات السرية في Cloudflare (**Workers & Pages** ← اختر المشروع ← **Settings** ← **Variables and Secrets**): `VAPID_PUBLIC_KEY` و`VAPID_PRIVATE_KEY` و`VAPID_SUBJECT`.
-* أعد نشر المشروع ثم افتح الموقع واضغط على زر تفعيل الإشعارات لتسجيل الاشتراك في `ALWALEED_KV`.
-
-هل تريد أن أُعطيك خطوة سريعة لتوليد مفاتيح VAPID أو فحص أي جزء بعد النشر؟
