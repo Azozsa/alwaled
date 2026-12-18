@@ -20,8 +20,21 @@
     <div class="flex flex-wrap justify-between items-center gap-3 bg-white p-4 rounded-2xl shadow">
       <h1 class="text-xl font-black text-[#0b8f5b]">لوحة إدارة الموقع</h1>
       <div class="flex items-center gap-2">
-        <a id="openAdminChatPage" href="/chat.html?role=admin" target="_blank" class="px-4 py-2 bg-emerald-600 text-white rounded-xl font-bold text-sm">💬 صفحة المراسلة الكاملة</a>
+        <a id="openAdminChatPage" href="/chat.html?role=admin" target="_blank" class="px-4 py-2 bg-emerald-600 text-white rounded-xl font-bold text-sm">💬 العملاء والمحادثات (صفحة مستقلة)</a>
         <button onclick="loadAll()" class="px-4 py-2 bg-gray-100 rounded-xl font-bold text-sm">🔄 تحديث</button>
+      </div>
+    </div>
+
+    <div class="bg-white p-6 rounded-2xl shadow space-y-3 border-r-4 border-amber-500">
+      <h2 class="font-black text-lg border-b pb-2">📣 إرسال إشعار تلقائي للجميع (باسم المؤسسة وشعارها)</h2>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <input id="bcastTitle" class="p-2.5 border rounded-xl" placeholder="عنوان الإشعار (مثال: إعلان هام من مؤسسة الوليد للإنسانية)" />
+        <input id="bcastUrl" class="p-2.5 border rounded-xl" placeholder="رابط عند النقر على الإشعار (اختياري، مثال: /index.html)" />
+      </div>
+      <textarea id="bcastBody" rows="2" class="w-full p-2.5 border rounded-xl" placeholder="نص الإشعار الذي سيصل فوراً للمستخدمين..."></textarea>
+      <div class="flex flex-wrap items-center gap-3">
+        <button onclick="sendBroadcast()" class="px-6 py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-black rounded-xl text-sm">🚀 إرسال الإشعار للجميع الآن</button>
+        <span id="bcastStatus" class="text-xs font-bold text-[#0b8f5b]"></span>
       </div>
     </div>
 
@@ -73,8 +86,10 @@
     </div>
 
     <div class="bg-white p-6 rounded-2xl shadow space-y-3">
-      <h2 class="font-black text-lg border-b pb-2">⚙️ الإعدادات وصور الموقع (الشعار، الأيقونة، الهيرو، البطاقات) و SEO</h2>
+      <h2 class="font-black text-lg border-b pb-2">⚙️ الإعدادات وصور الموقع (اسم المؤسسة، الشعار، الأيقونة، الهيرو، البطاقات) و SEO</h2>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div><label class="text-xs font-bold">اسم المؤسسة (عربي)</label><input id="setOrgAr" class="w-full p-2 border rounded-xl" /></div>
+        <div><label class="text-xs font-bold">Organization Name (English)</label><input id="setOrgEn" class="w-full p-2 border rounded-xl" /></div>
         <div><label class="text-xs font-bold">رقم الواتساب</label><input id="setWa" class="w-full p-2 border rounded-xl" /></div>
         <div><label class="text-xs font-bold">رقم الهاتف</label><input id="setPhone" class="w-full p-2 border rounded-xl" /></div>
         <div><label class="text-xs font-bold">رابط شعار الموقع (Logo URL)</label><input id="setLogo" class="w-full p-2 border rounded-xl" /></div>
@@ -98,8 +113,8 @@
 
     <div class="bg-white p-6 rounded-2xl shadow">
       <div class="flex justify-between items-center border-b pb-2 mb-3">
-        <h2 class="font-black text-lg">💬 غرف المراسلة الحية</h2>
-        <span class="text-xs text-slate-500">يمكنك فتح أي غرفة في صفحة مستقلة تدعم الصوت والفيديو والصور</span>
+        <h2 class="font-black text-lg">💬 العملاء والمحادثات</h2>
+        <span class="text-xs text-slate-500">يشمل مقدمي الطلبات وكل من راسلك حتى لو لم يقدم طلباً</span>
       </div>
       <div id="chatsList" class="space-y-3"></div>
     </div>
@@ -120,6 +135,7 @@
       TOKEN = document.getElementById('adminPass').value;
       const res = await fetch('/api/admin/data', { headers: hdr() });
       if (!res.ok) return alert('كلمة المرور غير صحيحة');
+      localStorage.setItem('admin_chat_pass', TOKEN);
       document.getElementById('openAdminChatPage').href = '/chat.html?role=admin&pass=' + encodeURIComponent(TOKEN);
       document.getElementById('loginBox').style.display = 'none';
       document.getElementById('dashboard').style.display = 'block';
@@ -129,6 +145,24 @@
     async function loadAll() {
       const res = await fetch('/api/admin/data', { headers: hdr() });
       renderAll(await res.json());
+    }
+
+    async function sendBroadcast() {
+      const title = document.getElementById('bcastTitle').value.trim();
+      const body = document.getElementById('bcastBody').value.trim();
+      const url = document.getElementById('bcastUrl').value.trim();
+      if (!title && !body) return alert('اكتب عنوان أو نص الإشعار');
+      const res = await fetch('/api/admin/broadcast', {
+        method: 'POST',
+        headers: hdr(),
+        body: JSON.stringify({ title, body, url })
+      });
+      if (res.ok) {
+        document.getElementById('bcastTitle').value = '';
+        document.getElementById('bcastBody').value = '';
+        document.getElementById('bcastUrl').value = '';
+        document.getElementById('bcastStatus').textContent = 'تم إرسال الإشعار للجميع بنجاح.';
+      }
     }
 
     function parseXmlToPosts(xmlText) {
@@ -243,12 +277,13 @@
 
     function buildApplicationMessage(app, status, approvedAmount, feesAmount, note) {
       const supportWa = latestSettingsCache.whatsapp || '966543373564';
+      const decisionLabel = status === 'مقبول' ? 'تم القبول' : (status === 'مرفوض' ? 'تم الرفض' : status);
       return [
         `مرحباً ${app.fullName}،`,
         `تفاصيل طلبك رقم: ${app.id}`,
-        `حالة الطلب: ${status}`,
+        `حالة الطلب: ${decisionLabel}`,
         `المبلغ المعتمد: ${approvedAmount || 0}`,
-        `الرسوم المطلوبة: ${feesAmount || 0}`,
+        `كم عليك رسوم: ${feesAmount || 0}`,
         note ? `ملاحظات: ${note}` : '',
         `رقم الواتساب للتواصل: ${supportWa}`
       ].filter(Boolean).join('\n');
@@ -284,15 +319,28 @@
 
     async function quickDecision(appId, decisionStatus) {
       document.getElementById('st_' + appId).value = decisionStatus;
-      await updApp(appId, true);
+      await updApp(appId, false);
+    }
+
+    function getConversationTitle(sid, appsList, chatsObj) {
+      const app = appsList.find(a => a.id === sid);
+      if (app) return `${app.fullName} (${sid})`;
+      const msgs = Array.isArray(chatsObj[sid]) ? chatsObj[sid] : [];
+      const userMsg = msgs.find(m => m.sender === 'user' && m.senderName);
+      if (userMsg) return `${userMsg.senderName} (${sid})`;
+      if (String(sid).startsWith('v_')) return `زائر بدون طلب (${sid})`;
+      return `عميل / محادثة (${sid})`;
     }
 
     function renderAll(d) {
       latestPostsCache = d.posts || [];
       latestAppsCache = d.applications || [];
       latestSettingsCache = d.settings || {};
+      const chatsObj = d.chats || {};
       const s = latestSettingsCache;
 
+      document.getElementById('setOrgAr').value = s.orgNameAr || 'مؤسسة الوليد للإنسانية';
+      document.getElementById('setOrgEn').value = s.orgNameEn || 'Alwaleed Philanthropies';
       document.getElementById('setWa').value = s.whatsapp || '966543373564';
       document.getElementById('setPhone').value = s.phone || '+966-11-211-0000';
       document.getElementById('setLogo').value = s.logoUrl || '';
@@ -326,13 +374,14 @@
         const badgeClass = a.status === 'مقبول'
           ? 'bg-emerald-100 text-emerald-800'
           : (a.status === 'مرفوض' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800');
+        const statusText = a.status === 'مقبول' ? 'تم القبول' : (a.status === 'مرفوض' ? 'تم الرفض' : (a.status || 'قيد الانتظار'));
         return `
         <div class="p-4 border rounded-2xl bg-gray-50 space-y-3 text-sm">
           <div class="flex flex-wrap justify-between items-start gap-2">
             <div>
               <div class="flex items-center gap-2 flex-wrap">
                 <b class="text-slate-900">${a.id}</b>
-                <span class="px-2.5 py-0.5 rounded-full text-xs font-black ${badgeClass}">${a.status || 'قيد الانتظار'}</span>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-black ${badgeClass}">${statusText}</span>
                 <span class="text-slate-700 font-bold">${a.fullName} (${a.nationality}) - ${a.requestType}</span>
               </div>
               <div class="text-xs text-gray-600 mt-1">
@@ -340,7 +389,7 @@
               </div>
               <div class="text-xs text-gray-500 mt-0.5">${a.details || ''}</div>
             </div>
-            <a href="/chat.html?sid=${encodeURIComponent(a.id)}&role=admin&pass=${encodeURIComponent(TOKEN)}" target="_blank" class="px-3 py-1.5 rounded-xl bg-slate-800 text-white text-xs font-bold">💬 فتح مراسلة الطلب</a>
+            <a href="/chat.html?sid=${encodeURIComponent(a.id)}&role=admin&pass=${encodeURIComponent(TOKEN)}" target="_blank" class="px-3 py-1.5 rounded-xl bg-slate-800 text-white text-xs font-bold">💬 فتح محادثة العميل</a>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 items-center pt-2 border-t">
@@ -348,8 +397,8 @@
               <label class="block text-[11px] font-bold text-gray-500">حالة الطلب</label>
               <select id="st_${a.id}" class="w-full p-2 border rounded-xl bg-white font-bold">
                 <option value="قيد الانتظار" ${a.status==='قيد الانتظار'?'selected':''}>قيد الانتظار</option>
-                <option value="مقبول" ${a.status==='مقبول'?'selected':''}>مقبول</option>
-                <option value="مرفوض" ${a.status==='مرفوض'?'selected':''}>مرفوض</option>
+                <option value="مقبول" ${a.status==='مقبول'?'selected':''}>تم القبول (مقبول)</option>
+                <option value="مرفوض" ${a.status==='مرفوض'?'selected':''}>تم الرفض (مرفوض)</option>
               </select>
             </div>
             <div>
@@ -376,17 +425,19 @@
         </div>`;
       }).join('') || '<p class="text-gray-400">لا توجد طلبات.</p>';
 
-      document.getElementById('chatsList').innerHTML = Object.entries(d.chats || {}).map(([sid, msgs]) => {
-        const lastMsg = msgs.length ? msgs[msgs.length - 1] : null;
+      const convEntries = Object.entries(chatsObj);
+      document.getElementById('chatsList').innerHTML = convEntries.map(([sid, msgs]) => {
+        const lastMsg = Array.isArray(msgs) && msgs.length ? msgs[msgs.length - 1] : null;
+        const convTitle = getConversationTitle(sid, latestAppsCache, chatsObj);
         return `
         <div class="p-4 border rounded-2xl bg-gray-50 flex flex-wrap justify-between items-center gap-3 text-sm">
           <div>
-            <div class="font-black text-[#0b8f5b]">غرفة: ${sid} (${msgs.length} رسالة)</div>
+            <div class="font-black text-[#0b8f5b]">${convTitle} (${(msgs || []).length} رسالة)</div>
             <div class="text-xs text-gray-600 mt-0.5">${lastMsg ? ((lastMsg.sender === 'admin' ? 'الإدارة: ' : 'العميل: ') + (lastMsg.text || '[' + (lastMsg.mediaType || 'مرفق') + ']')) : 'لا توجد رسائل'}</div>
           </div>
-          <a href="/chat.html?sid=${encodeURIComponent(sid)}&role=admin&pass=${encodeURIComponent(TOKEN)}" target="_blank" class="px-4 py-2 bg-[#0b8f5b] text-white rounded-xl font-bold text-xs">فتح غرفة المراسلة ←</a>
+          <a href="/chat.html?sid=${encodeURIComponent(sid)}&role=admin&pass=${encodeURIComponent(TOKEN)}" target="_blank" class="px-4 py-2 bg-[#0b8f5b] text-white rounded-xl font-bold text-xs">فتح المحادثة ←</a>
         </div>`;
-      }).join('') || '<p class="text-gray-400">لا توجد رسائل بعد.</p>';
+      }).join('') || '<p class="text-gray-400">لا توجد محادثات بعد.</p>';
     }
 
     async function addPost() {
@@ -421,6 +472,8 @@
         method: 'POST',
         headers: hdr(),
         body: JSON.stringify({
+          orgNameAr: document.getElementById('setOrgAr').value.trim(),
+          orgNameEn: document.getElementById('setOrgEn').value.trim(),
           whatsapp: document.getElementById('setWa').value.trim(),
           phone: document.getElementById('setPhone').value.trim(),
           logoUrl: document.getElementById('setLogo').value.trim(),
@@ -450,7 +503,7 @@
           adminNote: document.getElementById('note_' + id)?.value || ''
         })
       });
-      if (!silent) alert('تم التحديث بنجاح');
+      if (!silent) alert('تم التحديث وإرسال الإشعار للعميل بنجاح');
       loadAll();
     }
   </script>
