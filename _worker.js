@@ -229,6 +229,65 @@ export default {
 </html>`;
     };
 
+
+    const mirrorImageToRepo = async (imgUrl, slugHint = "media") => {
+      const src = (imgUrl || "").trim();
+      if (!src || !/^https?:\/\//i.test(src)) return src;
+      const ghToken = env.GITHUB_TOKEN || "";
+      const ghRepo = env.GITHUB_REPO || ""; // format: owner/repo
+      const ghBranch = env.GITHUB_BRANCH || "main";
+      const ghFolder = (env.GITHUB_MEDIA_DIR || "assets/media").replace(/^\/+|\/+$/g, "");
+      const cdnPrefix = (env.MEDIA_CDN_PREFIX || "").replace(/\/+$/, "");
+
+      if (!ghToken || !ghRepo) return src;
+      if (cdnPrefix && src.startsWith(cdnPrefix + "/")) return src;
+
+      try {
+        const hashBuf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(src));
+        const hashHex = Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, "0")).join("").slice(0, 14);
+        const extMatch = src.match(/\.(webp|png|jpe?g|gif|avif|svg)(?:\?|$)/i);
+        const ext = extMatch ? extMatch[1].toLowerCase().replace("jpeg", "jpg") : "webp";
+        const safeSlug = String(slugHint || "img").toLowerCase().replace(/[^a-z0-9_-]+/g, "-").slice(0, 32) || "img";
+        const filePath = `${ghFolder}/${safeSlug}-${hashHex}.${ext}`;
+        const rawUrl = cdnPrefix ? `${cdnPrefix}/${filePath}` : `https://cdn.jsdelivr.net/gh/${ghRepo}@${ghBranch}/${filePath}`;
+
+        const apiUrl = `https://api.github.com/repos/${ghRepo}/contents/${filePath}`;
+        const ghHeaders = {
+          "Authorization": `Bearer ${ghToken}`,
+          "User-Agent": "Alwaleed-Worker-Mirror",
+          "Accept": "application/vnd.github+json"
+        };
+        const existsRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(ghBranch)}`, { headers: ghHeaders });
+        if (existsRes.ok) return rawUrl;
+
+        const imgRes = await fetch(src, { cf: { cacheTtl: 86400, cacheEverything: true } });
+        if (!imgRes.ok) return src;
+        const arrBuf = await imgRes.arrayBuffer();
+        if (!arrBuf.byteLength || arrBuf.byteLength > 8 * 1024 * 1024) return src;
+
+        const bytes = new Uint8Array(arrBuf);
+        let binary = "";
+        const chunk = 0x8000;
+        for (let i = 0; i < bytes.length; i += chunk) {
+          binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+        }
+        const b64 = btoa(binary);
+
+        const putRes = await fetch(apiUrl, {
+          method: "PUT",
+          headers: { ...ghHeaders, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message: `mirror: ${filePath}`,
+            content: b64,
+            branch: ghBranch
+          })
+        });
+        return putRes.ok ? rawUrl : src;
+      } catch (_) {
+        return src;
+      }
+    };
+
     const ADMIN_PASS = env.ADMIN_PASS || "Admin@2026";
     const isAuth = () => request.headers.get("Authorization") === `Bearer ${ADMIN_PASS}`;
 
@@ -258,6 +317,12 @@ export default {
     }
 
     if (rawPath === "/api/config") {
+      const cacheKey = new Request(`${url.origin}/api/config?country=${encodeURIComponent(country)}`, { method: "GET" });
+      const edgeCache = caches && caches.default ? caches.default : null;
+      if (edgeCache) {
+        const cachedResp = await edgeCache.match(cacheKey);
+        if (cachedResp) return cachedResp;
+      }
       const kvSettings = await getKV("settings", {});
       const settings = { ...defaultSettings, ...(kvSettings && typeof kvSettings === "object" ? kvSettings : {}) };
       if (!Array.isArray(settings.heroGallery) || !settings.heroGallery.length) {
@@ -265,10 +330,12 @@ export default {
       }
       const posts = await getAllPosts();
       const broadcasts = await getKV("broadcasts", []);
-      return Response.json(
+      const resp = Response.json(
         { isYemen: isYemenIP, country, visitorCountryAr, settings, posts, broadcasts },
-        { headers: { ...cors, "Cache-Control": "public, max-age=5, stale-while-revalidate=30" } }
+        { headers: { ...cors, "Cache-Control": "public, max-age=120, s-maxage=300, stale-while-revalidate=600" } }
       );
+      if (edgeCache && ctx && ctx.waitUntil) ctx.waitUntil(edgeCache.put(cacheKey, resp.clone()));
+      return resp;
     }
 
     if (rawPath === "/api/post") {
@@ -421,8 +488,22 @@ export default {
       }
 
       if (rawPath === "/api/admin/settings" && request.method === "POST") {
-        await setKV("settings", await request.json());
-        return Response.json({ success: true }, { headers: cors });
+        const body = await request.json();
+        const mirrorEnabled = body.mirrorToRepo !== false;
+        if (mirrorEnabled && (env.GITHUB_TOKEN && env.GITHUB_REPO)) {
+          if (body.logoUrl) body.logoUrl = await mirrorImageToRepo(body.logoUrl, "logo");
+          if (body.faviconUrl) body.faviconUrl = await mirrorImageToRepo(body.faviconUrl, "favicon");
+          if (body.heroImg) body.heroImg = await mirrorImageToRepo(body.heroImg, "hero");
+          if (body.workImg1) body.workImg1 = await mirrorImageToRepo(body.workImg1, "work1");
+          if (body.workImg2) body.workImg2 = await mirrorImageToRepo(body.workImg2, "work2");
+          if (body.workImg3) body.workImg3 = await mirrorImageToRepo(body.workImg3, "work3");
+          if (Array.isArray(body.heroGallery)) {
+            body.heroGallery = await Promise.all(body.heroGallery.map((u, i) => mirrorImageToRepo(u, `hero-${i + 1}`)));
+          }
+        }
+        delete body.mirrorToRepo;
+        await setKV("settings", body);
+        return Response.json({ success: true, settings: body }, { headers: cors });
       }
 
       if (rawPath === "/api/admin/application" && request.method === "POST") {
@@ -487,7 +568,7 @@ export default {
           contentEn: body.contentEn || body.descEn || "",
           keywordsAr: body.keywordsAr || "",
           keywordsEn: body.keywordsEn || "",
-          image: body.image || "",
+          image: (env.GITHUB_TOKEN && env.GITHUB_REPO && body.image) ? await mirrorImageToRepo(body.image, slug) : (body.image || ""),
           date: new Date().toLocaleDateString("en-CA")
         });
         posts.unshift(newPost);
@@ -570,6 +651,11 @@ export default {
           .on('meta[name="description"]', { element(e) { if (desc) e.setAttribute("content", desc); } })
           .transform(assetRes);
       }
+    }
+    if (assetRes && /\.(png|jpe?g|webp|gif|avif|svg|ico|woff2?|css|js)$/i.test(rawPath)) {
+      const h = new Headers(assetRes.headers);
+      h.set("Cache-Control", "public, max-age=31536000, immutable");
+      return new Response(assetRes.body, { status: assetRes.status, statusText: assetRes.statusText, headers: h });
     }
     return assetRes;
   }

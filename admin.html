@@ -38,6 +38,51 @@
       </div>
     </div>
 
+    <div class="bg-white p-6 rounded-2xl shadow space-y-3 border-r-4 border-indigo-600">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
+        <h2 class="font-black text-lg">🗂️ إعدادات مستودع الصور المباشر (GitHub Repo Direct)</h2>
+        <span class="text-xs text-slate-500">يرفع الصور مباشرة إلى مستودعك ويستبدل الروابط دون استهلاك خطة Cloudflare المجانية</span>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div>
+          <label class="text-xs font-bold">المستودع (owner/repo)</label>
+          <input id="ghRepoInput" class="w-full p-2 border rounded-xl text-sm" dir="ltr" placeholder="username/my-media-repo" />
+        </div>
+        <div>
+          <label class="text-xs font-bold">الفرع (Branch)</label>
+          <input id="ghBranchInput" class="w-full p-2 border rounded-xl text-sm" dir="ltr" placeholder="main" />
+        </div>
+        <div>
+          <label class="text-xs font-bold">مجلد الصور داخل المستودع</label>
+          <input id="ghDirInput" class="w-full p-2 border rounded-xl text-sm" dir="ltr" placeholder="assets/media" />
+        </div>
+        <div class="md:col-span-2">
+          <label class="text-xs font-bold">GitHub Personal Access Token (يُحفظ محلياً في متصفحك فقط)</label>
+          <input id="ghTokenInput" type="password" class="w-full p-2 border rounded-xl text-sm" dir="ltr" placeholder="github_pat_..." />
+        </div>
+        <div>
+          <label class="text-xs font-bold">بادئة CDN مخصصة (اختياري)</label>
+          <input id="ghCdnPrefixInput" class="w-full p-2 border rounded-xl text-sm" dir="ltr" placeholder="https://cdn.jsdelivr.net/gh/user/repo@main" />
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-3 pt-1">
+        <input id="directImgFile" type="file" accept="image/*" class="p-2 border rounded-xl text-xs bg-slate-50" />
+        <select id="directImgTarget" class="p-2 border rounded-xl text-xs bg-white font-bold">
+          <option value="postImg">تعيين لصورة المنشور الجديد</option>
+          <option value="setLogo">تعيين لشعار الموقع (Logo)</option>
+          <option value="setFavicon">تعيين لأيقونة الموقع (Favicon)</option>
+          <option value="setHeroImg">تعيين لصورة الهيرو الرئيسية</option>
+          <option value="setWorkImg1">تعيين لصورة أعمالنا 1</option>
+          <option value="setWorkImg2">تعيين لصورة أعمالنا 2</option>
+          <option value="setWorkImg3">تعيين لصورة أعمالنا 3</option>
+        </select>
+        <button onclick="saveRepoConfigLocal()" class="px-4 py-2 bg-slate-800 text-white rounded-xl font-bold text-xs">💾 حفظ بيانات المستودع</button>
+        <button onclick="uploadSelectedFileToRepo()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-black text-xs">⬆️ رفع الصورة للمستودع وتبديل الرابط</button>
+        <button onclick="mirrorAllFormUrlsToRepo()" class="px-4 py-2 bg-[#0b8f5b] hover:bg-[#066b45] text-white rounded-xl font-black text-xs">🔄 تحويل كل الروابط الظاهرة إلى المستودع</button>
+      </div>
+      <div id="repoStatusMsg" class="text-xs font-bold text-indigo-700"></div>
+    </div>
+
     <div class="bg-white p-6 rounded-2xl shadow space-y-3 border-r-4 border-[#0b8f5b]">
       <h2 class="font-black text-lg border-b pb-2">📥 أداة استخراج واستيراد المنشورات (XML / posts.json)</h2>
       <p class="text-xs text-slate-600">
@@ -107,7 +152,13 @@
         <div><label class="text-xs font-bold">الوصف المفتاحي (عربي)</label><textarea id="setDescAr" rows="2" class="w-full p-2 border rounded-xl"></textarea></div>
         <div><label class="text-xs font-bold">Meta Description (English)</label><textarea id="setDescEn" rows="2" class="w-full p-2 border rounded-xl"></textarea></div>
       </div>
-      <button onclick="saveSettings()" class="px-6 py-2.5 bg-[#0b8f5b] text-white font-bold rounded-xl">حفظ الإعدادات</button>
+      <div class="flex flex-wrap items-center gap-4 pt-2">
+        <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+          <input id="setMirrorRepo" type="checkbox" checked class="w-4 h-4 accent-[#0b8f5b]" />
+          <span>نقل وتحويل روابط الصور تلقائياً إلى مستودعي (GitHub / CDN) عند الحفظ</span>
+        </label>
+        <button onclick="saveSettings()" class="px-6 py-2.5 bg-[#0b8f5b] text-white font-bold rounded-xl">حفظ الإعدادات</button>
+      </div>
     </div>
 
     <div class="bg-white p-6 rounded-2xl shadow">
@@ -126,6 +177,134 @@
 
   <script>
     let TOKEN = '';
+
+    function getRepoCfg() {
+      return {
+        repo: (document.getElementById('ghRepoInput')?.value || localStorage.getItem('gh_media_repo') || '').trim(),
+        branch: (document.getElementById('ghBranchInput')?.value || localStorage.getItem('gh_media_branch') || 'main').trim() || 'main',
+        dir: (document.getElementById('ghDirInput')?.value || localStorage.getItem('gh_media_dir') || 'assets/media').trim().replace(/^\/+|\/+$/g, '') || 'assets/media',
+        token: (document.getElementById('ghTokenInput')?.value || localStorage.getItem('gh_media_token') || '').trim(),
+        cdnPrefix: (document.getElementById('ghCdnPrefixInput')?.value || localStorage.getItem('gh_media_cdn') || '').trim().replace(/\/+$/, '')
+      };
+    }
+
+    function loadRepoCfgToInputs() {
+      if (document.getElementById('ghRepoInput')) document.getElementById('ghRepoInput').value = localStorage.getItem('gh_media_repo') || '';
+      if (document.getElementById('ghBranchInput')) document.getElementById('ghBranchInput').value = localStorage.getItem('gh_media_branch') || 'main';
+      if (document.getElementById('ghDirInput')) document.getElementById('ghDirInput').value = localStorage.getItem('gh_media_dir') || 'assets/media';
+      if (document.getElementById('ghTokenInput')) document.getElementById('ghTokenInput').value = localStorage.getItem('gh_media_token') || '';
+      if (document.getElementById('ghCdnPrefixInput')) document.getElementById('ghCdnPrefixInput').value = localStorage.getItem('gh_media_cdn') || '';
+    }
+
+    function saveRepoConfigLocal() {
+      const cfg = getRepoCfg();
+      localStorage.setItem('gh_media_repo', cfg.repo);
+      localStorage.setItem('gh_media_branch', cfg.branch);
+      localStorage.setItem('gh_media_dir', cfg.dir);
+      localStorage.setItem('gh_media_token', cfg.token);
+      localStorage.setItem('gh_media_cdn', cfg.cdnPrefix);
+      document.getElementById('repoStatusMsg').textContent = 'تم حفظ إعدادات المستودع محلياً بنجاح.';
+    }
+
+    function buildRepoPublicUrl(cfg, filePath) {
+      if (cfg.cdnPrefix) return `${cfg.cdnPrefix}/${filePath}`;
+      return `https://cdn.jsdelivr.net/gh/${cfg.repo}@${cfg.branch}/${filePath}`;
+    }
+
+    async function putBase64ToGithub(cfg, filePath, base64Data, commitMsg) {
+      const apiUrl = `https://api.github.com/repos/${cfg.repo}/contents/${filePath}`;
+      const headers = {
+        'Authorization': `Bearer ${cfg.token}`,
+        'Accept': 'application/vnd.github+json',
+        'Content-Type': 'application/json'
+      };
+      const chk = await fetch(`${apiUrl}?ref=${encodeURIComponent(cfg.branch)}`, { headers });
+      const payload = { message: commitMsg, content: base64Data, branch: cfg.branch };
+      if (chk.ok) {
+        const info = await chk.json();
+        if (info && info.sha) payload.sha = info.sha;
+      }
+      const res = await fetch(apiUrl, { method: 'PUT', headers, body: JSON.stringify(payload) });
+      if (!res.ok) throw new Error('فشل الرفع إلى GitHub (' + res.status + ')');
+      return buildRepoPublicUrl(cfg, filePath);
+    }
+
+    async function uploadSelectedFileToRepo() {
+      try {
+        saveRepoConfigLocal();
+        const cfg = getRepoCfg();
+        const file = document.getElementById('directImgFile')?.files?.[0];
+        if (!cfg.repo || !cfg.token) return alert('أدخل اسم المستودع (owner/repo) ورمز GitHub Token أولاً.');
+        if (!file) return alert('اختر ملف صورة أولاً.');
+
+        const b64 = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || '').split(',')[1] || '');
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+        const ext = (file.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '') || 'png';
+        const stamp = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
+        const filePath = `${cfg.dir}/${stamp}.${ext}`;
+        const url = await putBase64ToGithub(cfg, filePath, b64, `upload: ${filePath}`);
+        const targetId = document.getElementById('directImgTarget')?.value || 'postImg';
+        if (document.getElementById(targetId)) document.getElementById(targetId).value = url;
+        document.getElementById('repoStatusMsg').textContent = 'تم رفع الصورة إلى المستودع وتبديل الرابط: ' + url;
+      } catch (e) {
+        alert(e.message);
+      }
+    }
+
+    async function mirrorUrlToGithubDirect(srcUrl, hint = 'img') {
+      const clean = (srcUrl || '').trim();
+      if (!clean || !/^https?:\/\//i.test(clean)) return clean;
+      const cfg = getRepoCfg();
+      if (!cfg.repo || !cfg.token) return clean;
+      if (cfg.cdnPrefix && clean.startsWith(cfg.cdnPrefix + '/')) return clean;
+
+      const resp = await fetch(clean);
+      if (!resp.ok) return clean;
+      const blob = await resp.blob();
+      const b64 = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || '').split(',')[1] || '');
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+      const extMatch = clean.match(/\.(webp|png|jpe?g|gif|avif|svg)(?:\?|$)/i);
+      const ext = extMatch ? extMatch[1].toLowerCase().replace('jpeg', 'jpg') : 'webp';
+      const filePath = `${cfg.dir}/${hint}-${Date.now().toString(36)}.${ext}`;
+      return await putBase64ToGithub(cfg, filePath, b64, `mirror: ${filePath}`);
+    }
+
+    async function mirrorAllFormUrlsToRepo() {
+      try {
+        saveRepoConfigLocal();
+        const cfg = getRepoCfg();
+        if (!cfg.repo || !cfg.token) return alert('أدخل اسم المستودع (owner/repo) ورمز GitHub Token أولاً.');
+        document.getElementById('repoStatusMsg').textContent = 'جاري نقل الصور إلى المستودع وتبديل الروابط...';
+        const fields = ['postImg', 'setLogo', 'setFavicon', 'setHeroImg', 'setWorkImg1', 'setWorkImg2', 'setWorkImg3'];
+        for (const id of fields) {
+          const el = document.getElementById(id);
+          if (el && el.value.trim()) {
+            el.value = await mirrorUrlToGithubDirect(el.value.trim(), id.toLowerCase());
+          }
+        }
+        const galEl = document.getElementById('setHeroGallery');
+        if (galEl && galEl.value.trim()) {
+          const lines = galEl.value.split('\n').map(x => x.trim()).filter(Boolean);
+          const outLines = [];
+          for (let i = 0; i < lines.length; i++) {
+            outLines.push(await mirrorUrlToGithubDirect(lines[i], `hero-${i + 1}`));
+          }
+          galEl.value = outLines.join('\n');
+        }
+        document.getElementById('repoStatusMsg').textContent = 'تم نقل الصور وتحديث الروابط في الحقول بنجاح. اضغط حفظ الإعدادات لتثبيتها.';
+      } catch (e) {
+        alert(e.message);
+      }
+    }
+
     let latestPostsCache = [];
     let latestAppsCache = [];
     let latestSettingsCache = {};
@@ -143,7 +322,7 @@
       document.getElementById('openAdminChatPage').href = '/chat.html?role=admin&pass=' + encodeURIComponent(TOKEN);
       document.getElementById('loginBox').style.display = 'none';
       document.getElementById('dashboard').style.display = 'block';
-      renderAll(await res.json());
+      loadRepoCfgToInputs(); renderAll(await res.json());
     }
 
     async function loadAll() {
@@ -493,7 +672,8 @@
           keywordsAr: document.getElementById('setKwAr').value.trim(),
           keywordsEn: document.getElementById('setKwEn').value.trim(),
           descriptionAr: document.getElementById('setDescAr').value.trim(),
-          descriptionEn: document.getElementById('setDescEn').value.trim()
+          descriptionEn: document.getElementById('setDescEn').value.trim(),
+          mirrorToRepo: document.getElementById('setMirrorRepo')?.checked !== false
         })
       });
       alert('تم حفظ الإعدادات والصور بنجاح');
