@@ -51,27 +51,31 @@ export default {
     const setKV = async (key, data) => {
       if (kvStore) await kvStore.put(key, JSON.stringify(data));
     };
-const purgeConfigCache = async () => {
-  const edgeCache = caches && caches.default ? caches.default : null;
-  if (!edgeCache || !ctx || !ctx.waitUntil) return;
-  for (const c of ["", "YE", "SA", "AE", "EG"]) {
-    ctx.waitUntil(edgeCache.delete(new Request(`${url.origin}/api/config?country=${c}`, { method: "GET" })));
-  }
-};
+
+    const purgeConfigCache = async () => {
+      const edgeCache = caches && caches.default ? caches.default : null;
+      if (!edgeCache || !ctx || !ctx.waitUntil) return;
+      for (const c of ["", "YE", "SA", "AE", "EG"]) {
+        ctx.waitUntil(edgeCache.delete(new Request(`${url.origin}/api/config?country=${c}`, { method: "GET" })));
+      }
+    };
+
     const defaultSettings = {
       orgNameAr: "مؤسسة الوليد للإنسانية",
       orgNameEn: "Alwaleed Philanthropies",
       whatsapp: "966543373564",
       phone: "+966-11-211-0000",
-      logoUrl: "https://blogger.googleusercontent.com/img/a/AVvXsEgq3oR0PP04e7mdqe9gJXhPbNaMr8McinjJh35Dg7Sn-rpttJIZMWzr0czfd692jMHvfQqtnh1i9TaIEfZLlb4vu7pE7dgWdUm7pQaBebbhn_2UnO8O88UQ-D70_0hBJJJHMb7agIBGnajVFFPrXaYkWXoLbHJpB3s65Ml8GjnIUa05VmsBRZ5s4UoF0z-E=rw",
-      faviconUrl: "https://blogger.googleusercontent.com/img/a/AVvXsEgq3oR0PP04e7mdqe9gJXhPbNaMr8McinjJh35Dg7Sn-rpttJIZMWzr0czfd692jMHvfQqtnh1i9TaIEfZLlb4vu7pE7dgWdUm7pQaBebbhn_2UnO8O88UQ-D70_0hBJJJHMb7agIBGnajVFFPrXaYkWXoLbHJpB3s65Ml8GjnIUa05VmsBRZ5s4UoF0z-E=rw",
-      heroImg: "https://blogger.googleusercontent.com/img/a/AVvXsEgXWK1m6EgtwrBuJDZ7SABNOXEBXjl4cjBSUmyYfMinXnBKKEsOscE0YLhWoTVx4YnxkHZ6QIoxzMHu4X8KLnvrZ6vxnzdnN9Un863dMqwToZVdwpYYjP4Zu69kA7iSQ23mOh8l0o5humUk86_MjvfDPj3g0-Jns1Bz5YGykc8lTUttlyVMs-Ig66KmtMbI=w545-h301-rw",
+      logoUrl: "/assets/media/setlogo-mxshlb3g.webp",
+      faviconUrl: "/assets/media/setfavicon-mxshl6ja-oips.webp",
+      heroImg: "/assets/media/setheroimg-mxshldol.webp",
       heroGallery: [
-        "https://blogger.googleusercontent.com/img/a/AVvXsEgXWK1m6EgtwrBuJDZ7SABNOXEBXjl4cjBSUmyYfMinXnBKKEsOscE0YLhWoTVx4YnxkHZ6QIoxzMHu4X8KLnvrZ6vxnzdnN9Un863dMqwToZVdwpYYjP4Zu69kA7iSQ23mOh8l0o5humUk86_MjvfDPj3g0-Jns1Bz5YGykc8lTUttlyVMs-Ig66KmtMbI=w545-h301-rw"
+        "/assets/media/hero-1-mxshlm41.webp",
+        "/assets/media/hero-2-mxshloxd.webp",
+        "/assets/media/hero-3-mxshlr9q.webp"
       ],
-      workImg1: "https://blogger.googleusercontent.com/img/a/AVvXsEi-Xu2XlgDALImBt0DwzhMzWN1DGRdLML15lAB_OQtDdJHu3OM-WKgfLaLnHqjed8tEeJiRMnE2s6z-FQbyN-9V6OK3CdiBjVk5i4yiPGUU7yTfLMfW3tjWhyNBIfgZsgugNRP2XevHY9lBiwGTyDTKj-Dv4o6H27TLBx-nwJpedRmDP_VCrVnCG8ZOqgCi=rw",
-      workImg2: "https://blogger.googleusercontent.com/img/a/AVvXsEjmoUpykok8yKeRbVQmAPXjH-ANaSdyRby5jQ3iMTaR3MBY8ZJBlnvbJ9zKVF3J0etY5XtRIeYMOi6C6tusZ5VDtP_wKZYn-65SNQ1AlIrknIX3ziJGy9R_0kKNF4S9XA8FRMplFRG105aqjPnc5ZUQkNOgt9VgdOhHvjX1Y0ZBrQjiZtOc5ijrU3g6dJAD=rw",
-      workImg3: "https://blogger.googleusercontent.com/img/a/AVvXsEgbW25fJxNPwL2DTC2e_RXgwyIQ0bH2E1fzhGchpPyCkVegRE0Q0FqLG-luGQ653oGBHeChJxbYHGXnNKZZvK2Y-R4UdjA8q35GX2YRvkC7S84ZLrQot7OHRrx28lLXfCQvpFj6VsDDzfZvDiMbmn05_4IKeh2JVyMtrujy0UOzQ5hawjaaeJkTbRp-u03X=rw",
+      workImg1: "/assets/media/setworkimg1-mxshlg3n.webp",
+      workImg2: "/assets/media/setworkimg2-mxshli2q.webp",
+      workImg3: "/assets/media/setworkimg3-mxshlk0s.webp",
       keywordsAr: "مؤسسة الوليد للإنسانية, طلب مساعدة في السعودية, تقديم طلب مساعدة إلكتروني, طلب مساعدة مالية, مساعدات إنسانية السعودية, المساعدات الإنسانية, الدعم الاجتماعي, برامج المساعدة, متابعة طلب المساعدة, الاستعلام عن الطلب, تقديم طلب إلكتروني, المساعدات في المملكة العربية السعودية, مساعدة الأسر, الدعم المجتمعي, السعودية",
       keywordsEn: "Alwaleed Philanthropies, humanitarian aid Saudi Arabia, financial assistance request, social support programs, application tracking, charity initiatives",
       descriptionAr: "بوابة إلكترونية باللغة العربية لتقديم طلبات المساعدة والشكاوى والمساهمات والاستعلام عن الطلبات المسجلة، مع واجهة سهلة وسريعة لمستخدمي المملكة العربية السعودية.",
@@ -235,18 +239,25 @@ const purgeConfigCache = async () => {
 </html>`;
     };
 
+    const isAlreadyMirrored = (src, cdnPrefix, ghRepo) => {
+      if (!src) return true;
+      if (src.startsWith("/assets/")) return true;
+      if (cdnPrefix && src.startsWith(cdnPrefix + "/")) return true;
+      if (ghRepo && src.includes(`cdn.jsdelivr.net/gh/${ghRepo}`)) return true;
+      return false;
+    };
 
     const mirrorImageToRepo = async (imgUrl, slugHint = "media") => {
       const src = (imgUrl || "").trim();
       if (!src || !/^https?:\/\//i.test(src)) return src;
       const ghToken = env.GITHUB_TOKEN || "";
-      const ghRepo = env.GITHUB_REPO || ""; // format: owner/repo
+      const ghRepo = env.GITHUB_REPO || "";
       const ghBranch = env.GITHUB_BRANCH || "main";
       const ghFolder = (env.GITHUB_MEDIA_DIR || "assets/media").replace(/^\/+|\/+$/g, "");
       const cdnPrefix = (env.MEDIA_CDN_PREFIX || "").replace(/\/+$/, "");
 
       if (!ghToken || !ghRepo) return src;
-      if (cdnPrefix && src.startsWith(cdnPrefix + "/")) return src;
+      if (isAlreadyMirrored(src, cdnPrefix, ghRepo)) return src;
 
       try {
         const hashBuf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(src));
@@ -296,6 +307,7 @@ const purgeConfigCache = async () => {
 
     const ADMIN_PASS = env.ADMIN_PASS || "Admin@2026";
     const isAuth = () => request.headers.get("Authorization") === `Bearer ${ADMIN_PASS}`;
+    const adminHeaders = { ...cors, "Cache-Control": "no-store" };
 
     if (rawPath === "/robots.txt") {
       const base = `https://${url.host}`;
@@ -322,7 +334,7 @@ const purgeConfigCache = async () => {
       });
     }
 
-   if (rawPath === "/api/config") {
+    if (rawPath === "/api/config") {
       const cacheKey = new Request(`${url.origin}/api/config?country=${encodeURIComponent(country)}`, { method: "GET" });
       const edgeCache = caches && caches.default ? caches.default : null;
       if (edgeCache) {
@@ -444,11 +456,11 @@ const purgeConfigCache = async () => {
     }
 
     if (rawPath.startsWith("/api/admin/")) {
-      if (!isAuth()) return Response.json({ error: "Unauthorized" }, { status: 401, headers: cors });
+      if (!isAuth()) return Response.json({ error: "Unauthorized" }, { status: 401, headers: adminHeaders });
 
       if (rawPath === "/api/admin/chat" && request.method === "POST") {
         const { sid, text, mediaType, mediaData, mediaName, duration } = await request.json();
-        if (!sid || (!text && !mediaData)) return Response.json({ error: "missing" }, { status: 400, headers: cors });
+        if (!sid || (!text && !mediaData)) return Response.json({ error: "missing" }, { status: 400, headers: adminHeaders });
         const chats = await getKV("chats", {});
         if (!Array.isArray(chats[sid])) chats[sid] = [];
         chats[sid].push({
@@ -462,12 +474,12 @@ const purgeConfigCache = async () => {
           time: new Date().toISOString()
         });
         await setKV("chats", chats);
-        return Response.json({ success: true, messages: chats[sid] }, { headers: cors });
+        return Response.json({ success: true, messages: chats[sid] }, { headers: adminHeaders });
       }
 
       if (rawPath === "/api/admin/broadcast" && request.method === "POST") {
         const { title, body, targetSid, url: targetUrl } = await request.json();
-        if (!title && !body) return Response.json({ error: "missing" }, { status: 400, headers: cors });
+        if (!title && !body) return Response.json({ error: "missing" }, { status: 400, headers: adminHeaders });
         const kvSettings = await getKV("settings", {});
         const orgName = kvSettings?.orgNameAr || defaultSettings.orgNameAr;
         const notifItem = {
@@ -489,7 +501,7 @@ const purgeConfigCache = async () => {
           });
           await setKV("chats", chats);
         }
-        return Response.json({ success: true, item: notifItem }, { headers: cors });
+        return Response.json({ success: true, item: notifItem }, { headers: adminHeaders });
       }
 
       if (rawPath === "/api/admin/data" && request.method === "GET") {
@@ -500,10 +512,10 @@ const purgeConfigCache = async () => {
           chatMeta: await getKV("chat_meta", {}),
           settings: await getKV("settings", {}),
           broadcasts: await getKV("broadcasts", [])
-        }, { headers: cors });
+        }, { headers: adminHeaders });
       }
 
-    if (rawPath === "/api/admin/settings" && request.method === "POST") {
+      if (rawPath === "/api/admin/settings" && request.method === "POST") {
         const body = await request.json();
         const mirrorEnabled = body.mirrorToRepo !== false;
         if (mirrorEnabled && (env.GITHUB_TOKEN && env.GITHUB_REPO)) {
@@ -521,8 +533,9 @@ const purgeConfigCache = async () => {
         body.updatedAt = Date.now();
         await setKV("settings", body);
         await purgeConfigCache();
-        return Response.json({ success: true, settings: body }, { headers: cors });
+        return Response.json({ success: true, settings: body }, { headers: adminHeaders });
       }
+
       if (rawPath === "/api/admin/application" && request.method === "POST") {
         const { id, status, approvedAmount, feesAmount, adminNote } = await request.json();
         const apps = await getKV("applications", []);
@@ -536,7 +549,6 @@ const purgeConfigCache = async () => {
           apps[idx].updatedAt = new Date().toISOString();
           updatedItem = apps[idx];
           await setKV("applications", apps);
-          
 
           const decisionText = status === "مقبول" ? "تم القبول" : (status === "مرفوض" ? "تم الرفض" : status);
           await appendBroadcast({
@@ -556,7 +568,7 @@ const purgeConfigCache = async () => {
           });
           await setKV("chats", chats);
         }
-        return Response.json({ success: true, item: updatedItem }, { headers: cors });
+        return Response.json({ success: true, item: updatedItem }, { headers: adminHeaders });
       }
 
       if (rawPath === "/api/admin/posts" && request.method === "POST") {
@@ -599,13 +611,14 @@ const purgeConfigCache = async () => {
           url: `/post.html?slug=${encodeURIComponent(newPost.slug)}&lang=ar`
         });
 
-        return Response.json({ success: true, post: newPost }, { headers: cors });
+        return Response.json({ success: true, post: newPost }, { headers: adminHeaders });
       }
 
-if (rawPath === "/api/admin/posts/import" && request.method === "POST") {
+      if (rawPath === "/api/admin/posts/import" && request.method === "POST") {
         const body = await request.json();
         const incoming = Array.isArray(body.posts) ? body.posts : [];
         const mode = body.mode === "replace" ? "replace" : "merge";
+        const mirrorOnImport = body.mirrorImages === true;
         const current = mode === "replace" ? [] : await getAllPosts();
         const mapByKey = new Map();
 
@@ -613,14 +626,16 @@ if (rawPath === "/api/admin/posts/import" && request.method === "POST") {
           const norm = normalizePost(p);
           mapByKey.set(norm.path || norm.slug || norm.id, norm);
         }
+
+        const cdnPrefix = (env.MEDIA_CDN_PREFIX || "").replace(/\/+$/, "");
         for (let idx = 0; idx < incoming.length; idx++) {
           const normalized = normalizePost(incoming[idx], idx);
           if (
+            mirrorOnImport &&
             env.GITHUB_TOKEN &&
             env.GITHUB_REPO &&
             normalized.image &&
-            !normalized.image.startsWith("/assets/") &&
-            !normalized.image.includes("cdn.jsdelivr.net/gh/")
+            !isAlreadyMirrored(normalized.image, cdnPrefix, env.GITHUB_REPO)
           ) {
             normalized.image = await mirrorImageToRepo(normalized.image, normalized.slug || `post-${idx}`);
           }
@@ -630,7 +645,7 @@ if (rawPath === "/api/admin/posts/import" && request.method === "POST") {
         const merged = Array.from(mapByKey.values());
         await setKV("posts", merged);
         await purgeConfigCache();
-        return Response.json({ success: true, count: merged.length, importedCount: incoming.length }, { headers: cors });
+        return Response.json({ success: true, count: merged.length, importedCount: incoming.length }, { headers: adminHeaders });
       }
 
       if (rawPath === "/api/admin/posts/delete" && request.method === "POST") {
@@ -638,7 +653,7 @@ if (rawPath === "/api/admin/posts/import" && request.method === "POST") {
         const posts = (await getAllPosts()).filter(p => p.id !== id);
         await setKV("posts", posts);
         await purgeConfigCache();
-        return Response.json({ success: true }, { headers: cors });
+        return Response.json({ success: true }, { headers: adminHeaders });
       }
     }
 
@@ -652,7 +667,7 @@ if (rawPath === "/api/admin/posts/import" && request.method === "POST") {
       lookupPath = rawPath.slice(3) || "/";
     }
 
-   const isStaticAssetPath =
+    const isStaticAssetPath =
       rawPath === "/" ||
       rawPath === "/index.html" ||
       rawPath === "/admin.html" ||
@@ -677,21 +692,24 @@ if (rawPath === "/api/admin/posts/import" && request.method === "POST") {
         });
       }
     }
-    const assetRes = await env.ASSETS.fetch(request);
+
+    let assetRes = await env.ASSETS.fetch(request);
     if (rawPath === "/" || rawPath === "/index.html") {
       const lang = url.searchParams.get("lang") === "en" ? "en" : "ar";
       const settings = await getKV("settings", null);
       if (settings && env.HTMLRewriter) {
         const kw = lang === "en" ? (settings.keywordsEn || settings.keywordsAr) : (settings.keywordsAr || settings.keywordsEn);
         const desc = lang === "en" ? (settings.descriptionEn || settings.descriptionAr) : (settings.descriptionAr || settings.descriptionEn);
-        return new HTMLRewriter()
-          .on('html', { element(e) { e.setAttribute("lang", lang); e.setAttribute("dir", lang === "en" ? "ltr" : "rtl"); } })
+        assetRes = new HTMLRewriter()
+          .on("html", { element(e) { e.setAttribute("lang", lang); e.setAttribute("dir", lang === "en" ? "ltr" : "rtl"); } })
           .on('meta[name="keywords"]', { element(e) { if (kw) e.setAttribute("content", kw); } })
           .on('meta[name="description"]', { element(e) { if (desc) e.setAttribute("content", desc); } })
           .transform(assetRes);
+        return assetRes;
       }
     }
-  if (assetRes && /\.(png|jpe?g|webp|gif|avif|svg|ico|woff2?|css|js)$/i.test(rawPath)) {
+
+    if (assetRes && /\.(png|jpe?g|webp|gif|avif|svg|ico|woff2?|css|js)$/i.test(rawPath)) {
       const h = new Headers(assetRes.headers);
       h.set("Cache-Control", "public, max-age=86400, stale-while-revalidate=604800");
       return new Response(assetRes.body, { status: assetRes.status, statusText: assetRes.statusText, headers: h });
