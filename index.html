@@ -314,6 +314,7 @@
     let lastSeenChatCount = 0;
     let slideIndex = 0;
     let slideInterval = null;
+    let swRegistration = null;
 
     function esc(str = '') {
       return String(str)
@@ -332,6 +333,39 @@
         if (u.protocol === 'http:' || u.protocol === 'https:') return u.href;
       } catch (_) {}
       return fallback;
+    }
+
+    function urlBase64ToUint8Array(base64String) {
+      const padding = '='.repeat((4 - base64String.length % 4) % 4);
+      const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+      const rawData = atob(base64);
+      return Uint8Array.from([...rawData].map(c => c.charCodeAt(0)));
+    }
+
+    async function registerSwAndSubscribePush(activeSid) {
+      if (!('serviceWorker' in navigator)) return null;
+      try {
+        swRegistration = await navigator.serviceWorker.register('/sw.js');
+        const res = await fetch('/api/push/public-key');
+        const { publicKey } = await res.json();
+        if (publicKey && swRegistration.pushManager) {
+          let sub = await swRegistration.pushManager.getSubscription();
+          if (!sub) {
+            sub = await swRegistration.pushManager.subscribe({
+              userVisibleOnly: true,
+              applicationServerKey: urlBase64ToUint8Array(publicKey)
+            });
+          }
+          await fetch('/api/push/subscribe', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ sid: activeSid, subscription: sub.toJSON() })
+          });
+        }
+        return swRegistration;
+      } catch (_) {
+        return swRegistration;
+      }
     }
 
     window.addEventListener('scroll', () => {
@@ -380,33 +414,61 @@
       card.style.display = isNotificationsGranted() ? 'none' : 'flex';
     }
 
+    async function showSwOrSystemNotification(title, body, targetUrl, tag = 'org-notify') {
+      playAlertTone();
+      if (!isNotificationsGranted()) return;
+      const reg = swRegistration || (await registerSwAndSubscribePush(getActiveSessionId()));
+      if (reg && reg.active) {
+        reg.active.postMessage({
+          type: 'SHOW_NOTIFICATION',
+          title,
+          body,
+          icon: SITE_CONFIG.logoUrl,
+          badge: SITE_CONFIG.logoUrl,
+          tag,
+          url: targetUrl || '/'
+        });
+        return;
+      }
+      if (reg && reg.showNotification) {
+        try {
+          await reg.showNotification(title, {
+            body,
+            icon: SITE_CONFIG.logoUrl,
+            badge: SITE_CONFIG.logoUrl,
+            tag,
+            data: { url: targetUrl || '/' }
+          });
+          return;
+        } catch (_) {}
+      }
+      try {
+        new Notification(title, { body, icon: SITE_CONFIG.logoUrl, badge: SITE_CONFIG.logoUrl });
+      } catch (_) {}
+    }
+
     async function enableOrgNotifications() {
       if (!('Notification' in window)) return;
       const perm = await Notification.requestPermission();
       updateNotifCardState();
       if (perm === 'granted') {
-        playAlertTone();
-        new Notification(SITE_CONFIG.orgNameAr, {
-          body: 'تم تفعيل إشعارات المؤسسة بنجاح؛ ستصلك إشعارات القبول والرسائل والمنشورات الجديدة.',
-          icon: SITE_CONFIG.logoUrl,
-          badge: SITE_CONFIG.logoUrl
-        });
+        await registerSwAndSubscribePush(getActiveSessionId());
+        await showSwOrSystemNotification(
+          SITE_CONFIG.orgNameAr,
+          'تم تفعيل إشعارات المؤسسة بنجاح؛ ستصلك إشعارات القبول والرسائل والمنشورات الجديدة.',
+          '/',
+          'org-enabled'
+        );
       }
     }
 
     function pushOrgNotification(title, body, targetUrl) {
-      playAlertTone();
-      if (isNotificationsGranted()) {
-        const n = new Notification(SITE_CONFIG.orgNameAr, {
-          body: `${title}${body ? ' — ' + body : ''}`,
-          icon: SITE_CONFIG.logoUrl,
-          badge: SITE_CONFIG.logoUrl
-        });
-        n.onclick = () => {
-          window.focus();
-          if (targetUrl) window.location.href = targetUrl;
-        };
-      }
+      showSwOrSystemNotification(
+        SITE_CONFIG.orgNameAr,
+        `${title}${body ? ' — ' + body : ''}`,
+        targetUrl,
+        `org-${Date.now()}`
+      );
     }
 
     const I18N = {
@@ -722,6 +784,7 @@
         localStorage.setItem('user_req_id', data.item.id);
         lastSeenChatCount = 0;
         updateChatLinks();
+        if (isNotificationsGranted()) registerSwAndSubscribePush(data.item.id);
         status.innerHTML = `<span class="text-green-700">تم تسجيل الطلب بنجاح! رقم الطلب: <b dir="ltr">${esc(data.item.id)}</b></span>`;
         switchMainTab('search');
         document.getElementById('searchNationalId').value = data.item.id;
@@ -766,6 +829,7 @@
       box.innerHTML = data.items.map(it => {
         localStorage.setItem('user_req_id', it.id);
         updateChatLinks();
+        if (notifEnabled) registerSwAndSubscribePush(it.id);
         const dec = formatDecisionLabel(it.status);
         const isYem = data.isYemen || isYemenBlocked() || it.nationality === 'اليمن' || String(it.whatsapp || '').replace(/\D/g, '').startsWith('967');
         const waMsg = buildFullRequestWhatsAppMessage(it, dec.label);
@@ -840,6 +904,7 @@
     function toggleChatMenu() { document.getElementById('chatMenu').classList.toggle('open'); }
     startHeroGallery(SITE_CONFIG.heroGallery);
     updateNotifCardState();
+    if (isNotificationsGranted()) registerSwAndSubscribePush(getActiveSessionId());
     loadConfig();
     pollUserChatNotifications();
     setInterval(() => {
