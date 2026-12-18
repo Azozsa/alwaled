@@ -623,21 +623,31 @@ export default {
       lookupPath = rawPath.slice(3) || "/";
     }
 
-    const posts = await getAllPosts();
-    const matchedPost = posts.find(p =>
-      p.path === lookupPath ||
-      p.path === rawPath ||
-      `/${p.slug}.html` === lookupPath
-    );
+   const isStaticAssetPath =
+      rawPath === "/" ||
+      rawPath === "/index.html" ||
+      rawPath === "/admin.html" ||
+      rawPath === "/chat.html" ||
+      rawPath === "/post.html" ||
+      rawPath === "/posts.json" ||
+      rawPath.startsWith("/assets/");
 
-    if (matchedPost) {
-      const kvSettings = await getKV("settings", {});
-      const settings = { ...defaultSettings, ...(kvSettings && typeof kvSettings === "object" ? kvSettings : {}) };
-      return new Response(renderPostHtml(matchedPost, langFromPath, `https://${url.host}`, settings), {
-        headers: { "Content-Type": "text/html; charset=utf-8" }
-      });
+    if (!isStaticAssetPath) {
+      const posts = await getAllPosts();
+      const matchedPost = posts.find(p =>
+        p.path === lookupPath ||
+        p.path === rawPath ||
+        `/${p.slug}.html` === lookupPath
+      );
+
+      if (matchedPost) {
+        const kvSettings = await getKV("settings", {});
+        const settings = { ...defaultSettings, ...(kvSettings && typeof kvSettings === "object" ? kvSettings : {}) };
+        return new Response(renderPostHtml(matchedPost, langFromPath, `https://${url.host}`, settings), {
+          headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300, s-maxage=3600" }
+        });
+      }
     }
-
     const assetRes = await env.ASSETS.fetch(request);
     if (rawPath === "/" || rawPath === "/index.html") {
       const lang = url.searchParams.get("lang") === "en" ? "en" : "ar";
