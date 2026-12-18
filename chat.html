@@ -4,6 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>صفحة المراسلة والإشعارات</title>
+  <link rel="icon" href="/assets/media/setfavicon-mxshl6ja-oips.webp" />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
@@ -25,7 +26,7 @@
     <aside id="convSidebar" class="sidebar">
       <div class="bg-[#0b8f5b] text-white px-4 py-3 flex items-center justify-between">
         <div class="font-black text-sm sm:text-base">العملاء والمحادثات</div>
-        <button id="closeSidebarMobile" onclick="toggleMobileSidebar(false)" class="md:hidden text-xs bg-white/15 px-2.5 py-1 rounded-lg">إغلاق</button>
+        <button id="closeSidebarMobile" type="button" onclick="toggleMobileSidebar(false)" class="md:hidden text-xs bg-white/15 px-2.5 py-1 rounded-lg">إغلاق</button>
       </div>
       <div class="p-2.5 border-b bg-slate-50">
         <input id="convSearch" oninput="renderConversationList()" type="text" class="w-full p-2 border rounded-xl text-xs bg-white" placeholder="ابحث بالاسم أو الجنسية أو رقم الطلب..." />
@@ -36,27 +37,27 @@
     <div class="chat-pane">
       <header class="bg-[#0b8f5b] text-white px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow">
         <div class="flex items-center gap-2.5 min-w-0">
-          <button id="btnAllChats" onclick="handleAllChatsClick()" class="px-2.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-black whitespace-nowrap">💬 المحادثات</button>
+          <button id="btnAllChats" type="button" onclick="handleAllChatsClick()" class="px-2.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-black whitespace-nowrap">💬 المحادثات</button>
           <a id="homeReturnLink" href="/index.html?fromChat=1" class="px-2.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-bold whitespace-nowrap">→ الرئيسية</a>
-          <img id="chatOrgLogo" src="https://blogger.googleusercontent.com/img/a/AVvXsEgq3oR0PP04e7mdqe9gJXhPbNaMr8McinjJh35Dg7Sn-rpttJIZMWzr0czfd692jMHvfQqtnh1i9TaIEfZLlb4vu7pE7dgWdUm7pQaBebbhn_2UnO8O88UQ-D70_0hBJJJHMb7agIBGnajVFFPrXaYkWXoLbHJpB3s65Ml8GjnIUa05VmsBRZ5s4UoF0z-E=rw" alt="شعار المؤسسة" class="w-9 h-9 rounded-full object-contain bg-white p-1 flex-shrink-0" />
+          <img id="chatOrgLogo" src="/assets/media/setlogo-mxshlb3g.webp" alt="شعار المؤسسة" class="w-9 h-9 rounded-full object-contain bg-white p-1 flex-shrink-0" />
           <div class="min-w-0">
             <div class="font-black text-xs sm:text-sm truncate" id="roomTitle">مؤسسة الوليد للإنسانية</div>
             <div class="text-[10px] text-green-100 truncate" id="roomSubtitle">متصل • إشعارات فورية</div>
           </div>
         </div>
-        <button id="notifBtn" onclick="enableNotifications()" class="px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-black text-xs whitespace-nowrap">🔔 ربط الإشعارات</button>
+        <button id="notifBtn" type="button" onclick="enableNotifications()" class="px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-black text-xs whitespace-nowrap">🔔 ربط الإشعارات</button>
       </header>
 
       <div id="notifBanner" class="bg-amber-50 border-b border-amber-200 px-4 py-2 text-xs text-amber-900 flex justify-between items-center gap-2">
         <span id="notifStatusText">فعّل إشعارات المؤسسة ليصلك تنبيه فوري عند وصول أي رسالة أو تحديث.</span>
-        <button onclick="enableNotifications()" class="underline font-black whitespace-nowrap">تفعيل الآن</button>
+        <button type="button" onclick="enableNotifications()" class="underline font-black whitespace-nowrap">تفعيل الآن</button>
       </div>
 
       <main id="messagesArea" class="messages-area"></main>
 
       <div id="attachmentPreview" style="display:none;" class="px-4 py-2 bg-slate-100 border-t flex items-center justify-between gap-2 text-xs">
         <span id="attachmentLabel" class="font-bold text-slate-700 truncate"></span>
-        <button onclick="clearAttachment()" class="text-red-600 font-black">إلغاء المرفق ✕</button>
+        <button type="button" onclick="clearAttachment()" class="text-red-600 font-black">إلغاء المرفق ✕</button>
       </div>
 
       <footer class="bg-white border-t p-2.5 sm:p-3 flex items-center gap-2">
@@ -74,10 +75,16 @@
     const qs = new URLSearchParams(window.location.search);
     const isAdmin = qs.get('role') === 'admin';
     const adminPass = qs.get('pass') || localStorage.getItem('admin_chat_pass') || 'Admin@2026';
-    if (isAdmin && qs.get('pass')) localStorage.setItem('admin_chat_pass', qs.get('pass'));
+    if (isAdmin && qs.get('pass')) {
+      localStorage.setItem('admin_chat_pass', qs.get('pass'));
+      const cleanUrl = new URL(window.location.href);
+      cleanUrl.searchParams.delete('pass');
+      history.replaceState(null, '', cleanUrl.toString());
+    }
 
+    const DEFAULT_LOGO = '/assets/media/setlogo-mxshlb3g.webp';
     let orgName = 'مؤسسة الوليد للإنسانية';
-    let orgLogo = 'https://blogger.googleusercontent.com/img/a/AVvXsEgq3oR0PP04e7mdqe9gJXhPbNaMr8McinjJh35Dg7Sn-rpttJIZMWzr0czfd692jMHvfQqtnh1i9TaIEfZLlb4vu7pE7dgWdUm7pQaBebbhn_2UnO8O88UQ-D70_0hBJJJHMb7agIBGnajVFFPrXaYkWXoLbHJpB3s65Ml8GjnIUa05VmsBRZ5s4UoF0z-E=rw';
+    let orgLogo = DEFAULT_LOGO;
     let currentVisitorCountryAr = '';
 
     let sid = qs.get('sid') || localStorage.getItem('user_req_id') || localStorage.getItem('chat_sid') || ('v_' + Math.random().toString(36).slice(2, 10));
@@ -94,6 +101,27 @@
     let allApps = [];
     let allChats = {};
     let allChatMeta = {};
+    let dirTick = 0;
+
+    function esc(str = '') {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function safeMediaSrc(src = '') {
+      const s = String(src || '').trim();
+      if (!s) return '';
+      if (s.startsWith('/assets/')) return s;
+      if (/^data:(image|audio|video|application\/pdf)\/[a-zA-Z0-9.+-]+;base64,/i.test(s)) return s;
+      try {
+        const u = new URL(s, window.location.origin);
+        if (u.protocol === 'http:' || u.protocol === 'https:') return u.href;
+      } catch (_) {}
+      return '';
+    }
 
     function syncNotifPermissionUI() {
       const granted = ('Notification' in window && Notification.permission === 'granted');
@@ -156,17 +184,19 @@
         const msgs = Array.isArray(allChats[id]) ? allChats[id] : [];
         const last = msgs.length ? msgs[msgs.length - 1] : null;
         const active = id === sid ? 'bg-emerald-50 border-r-4 border-[#0b8f5b]' : 'bg-white hover:bg-slate-50';
-        return `<button type="button" onclick="selectConversation('${id}')" class="w-full text-right p-3.5 transition ${active}">
-          <div class="font-black text-xs text-slate-900 truncate">${getConvLabel(id)}</div>
-          <div class="text-[10px] text-[#0b8f5b] font-bold truncate">${getConvSubLabel(id)}</div>
-          <div class="text-xs text-slate-500 truncate mt-1">${last ? ((last.sender === 'admin' ? 'الإدارة: ' : 'العميل: ') + (last.text || '[' + (last.mediaType || 'مرفق') + ']')) : 'لا توجد رسائل بعد'}</div>
+        const preview = last
+          ? ((last.sender === 'admin' ? 'الإدارة: ' : 'العميل: ') + (last.text || '[' + (last.mediaType || 'مرفق') + ']'))
+          : 'لا توجد رسائل بعد';
+        return `<button type="button" onclick="selectConversation('${esc(id)}')" class="w-full text-right p-3.5 transition ${active}">
+          <div class="font-black text-xs text-slate-900 truncate">${esc(getConvLabel(id))}</div>
+          <div class="text-[10px] text-[#0b8f5b] font-bold truncate">${esc(getConvSubLabel(id))}</div>
+          <div class="text-xs text-slate-500 truncate mt-1">${esc(preview)}</div>
         </button>`;
       }).join('') || '<div class="p-4 text-xs text-slate-400 text-center">لا توجد محادثات</div>';
     }
 
     function toggleMobileSidebar(show) {
-      const sb = document.getElementById('convSidebar');
-      sb.classList.toggle('mobile-open', show);
+      document.getElementById('convSidebar').classList.toggle('mobile-open', show);
     }
 
     function handleAllChatsClick() {
@@ -193,19 +223,14 @@
         const res = await fetch('/api/config');
         const data = await res.json();
         currentVisitorCountryAr = data.visitorCountryAr || '';
-        if (!currentVisitorCountryAr) {
-          try {
-             const ipRes = await fetch('https://ipapi.co/country_name/');
-             const ipText = (await ipRes.text()).trim();
-              if (ipText && ipText.length < 40) currentVisitorCountryAr = ipText;
-                  } catch (_) {}
-          }
         if (data.settings) {
           orgName = data.settings.orgNameAr || orgName;
           document.title = orgName;
           if (data.settings.logoUrl) {
-            orgLogo = data.settings.logoUrl;
-            document.getElementById('chatOrgLogo').src = orgLogo;
+            orgLogo = safeMediaSrc(data.settings.logoUrl) || DEFAULT_LOGO;
+            const logoEl = document.getElementById('chatOrgLogo');
+            logoEl.onerror = () => { logoEl.onerror = null; logoEl.src = DEFAULT_LOGO; };
+            logoEl.src = orgLogo;
           }
           refreshHeaderTitle();
         }
@@ -265,7 +290,8 @@
           icon: orgLogo,
           badge: orgLogo
         };
-        if (msg.mediaType === 'image' && msg.mediaData) opts.image = msg.mediaData;
+        const safeImg = safeMediaSrc(msg.mediaData);
+        if (msg.mediaType === 'image' && safeImg && !safeImg.startsWith('data:')) opts.image = safeImg;
         const n = new Notification(notifTitle, opts);
         n.onclick = () => {
           window.focus();
@@ -349,23 +375,25 @@
     }
 
     function renderMedia(m) {
-      if (!m.mediaData) return '';
+      const src = safeMediaSrc(m.mediaData);
+      if (!src) return '';
+      const name = esc(m.mediaName || 'file');
       if (m.mediaType === 'image') {
-        return `<img src="${m.mediaData}" alt="${m.mediaName || 'image'}" class="max-w-xs rounded-xl mt-1.5 border" />`;
+        return `<img src="${esc(src)}" alt="${name}" loading="lazy" decoding="async" class="max-w-xs rounded-xl mt-1.5 border" />`;
       }
       if (m.mediaType === 'video') {
-        return `<video src="${m.mediaData}" controls class="max-w-xs rounded-xl mt-1.5 border"></video>`;
+        return `<video src="${esc(src)}" controls class="max-w-xs rounded-xl mt-1.5 border"></video>`;
       }
       if (m.mediaType === 'audio') {
-        return `<div class="mt-1.5"><audio src="${m.mediaData}" controls class="max-w-full"></audio>${m.duration ? `<span class="text-[10px] text-slate-500">المدة: ${m.duration}</span>` : ''}</div>`;
+        return `<div class="mt-1.5"><audio src="${esc(src)}" controls class="max-w-full"></audio>${m.duration ? `<span class="text-[10px] text-slate-500">المدة: ${esc(m.duration)}</span>` : ''}</div>`;
       }
-      return `<a href="${m.mediaData}" download="${m.mediaName || 'file'}" class="inline-block mt-1.5 text-xs underline font-bold">تحميل المرفق: ${m.mediaName || 'ملف'}</a>`;
+      return `<a href="${esc(src)}" download="${name}" class="inline-block mt-1.5 text-xs underline font-bold">تحميل المرفق: ${name}</a>`;
     }
 
     function renderMessages(msgs) {
       const area = document.getElementById('messagesArea');
       if (!msgs.length) {
-        area.innerHTML = `<div class="text-center text-xs text-slate-600 my-auto bg-white/90 py-3 px-4 rounded-2xl self-center">${isAdmin ? 'اختر محادثة من القائمة أو ابدأ بالرد الآن.' : 'ابدأ المراسلة المباشرة مع ' + orgName + '.'}</div>`;
+        area.innerHTML = `<div class="text-center text-xs text-slate-600 my-auto bg-white/90 py-3 px-4 rounded-2xl self-center">${isAdmin ? 'اختر محادثة من القائمة أو ابدأ بالرد الآن.' : 'ابدأ المراسلة المباشرة مع ' + esc(orgName) + '.'}</div>`;
         return;
       }
       area.innerHTML = msgs.map(m => {
@@ -373,8 +401,8 @@
         const senderLabel = m.sender === 'admin' ? orgName : (m.senderName || 'العميل');
         const timeStr = m.time ? new Date(m.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
         return `<div class="${mine ? 'bubble-user' : 'bubble-admin'}">
-          <div class="text-[10px] font-bold text-slate-500 mb-0.5">${senderLabel} • ${timeStr}</div>
-          ${m.text ? `<div class="text-sm text-slate-900 whitespace-pre-line">${m.text}</div>` : ''}
+          <div class="text-[10px] font-bold text-slate-500 mb-0.5">${esc(senderLabel)} • ${esc(timeStr)}</div>
+          ${m.text ? `<div class="text-sm text-slate-900 whitespace-pre-line">${esc(m.text)}</div>` : ''}
           ${renderMedia(m)}
         </div>`;
       }).join('');
@@ -382,17 +410,20 @@
     }
 
     async function loadMessages(checkNotify = false) {
-      const res = await fetch('/api/chat?sid=' + encodeURIComponent(sid));
-      const data = await res.json();
-      if (data.visitorCountryAr && !currentVisitorCountryAr) currentVisitorCountryAr = data.visitorCountryAr;
-      const msgs = Array.isArray(data.messages) ? data.messages : [];
-      if (checkNotify && msgs.length > lastSeenCount && lastSeenCount > 0) {
-        const newest = msgs[msgs.length - 1];
-        const isIncoming = isAdmin ? newest.sender !== 'admin' : newest.sender === 'admin';
-        if (isIncoming) triggerNewMessageAlert(newest);
-      }
-      lastSeenCount = msgs.length;
-      renderMessages(msgs);
+      try {
+        const res = await fetch('/api/chat?sid=' + encodeURIComponent(sid));
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.visitorCountryAr && !currentVisitorCountryAr) currentVisitorCountryAr = data.visitorCountryAr;
+        const msgs = Array.isArray(data.messages) ? data.messages : [];
+        if (checkNotify && msgs.length > lastSeenCount && lastSeenCount > 0) {
+          const newest = msgs[msgs.length - 1];
+          const isIncoming = isAdmin ? newest.sender !== 'admin' : newest.sender === 'admin';
+          if (isIncoming) triggerNewMessageAlert(newest);
+        }
+        lastSeenCount = msgs.length;
+        renderMessages(msgs);
+      } catch (_) {}
     }
 
     async function sendMessage() {
@@ -435,7 +466,7 @@
     loadSiteInfo();
     refreshHeaderTitle();
     if (isAdmin) {
-      document.getElementById('homeReturnLink').href = '/index.html?fromChat=1&role=admin&pass=' + encodeURIComponent(adminPass);
+      document.getElementById('homeReturnLink').href = '/index.html?fromChat=1&role=admin';
       loadAdminDirectory();
     } else {
       document.getElementById('convSidebar').style.display = 'none';
@@ -443,10 +474,11 @@
     }
     loadMessages(false);
     setInterval(() => {
+      if (document.hidden) return;
       syncNotifPermissionUI();
       loadMessages(true);
-      if (isAdmin) loadAdminDirectory();
-    }, 3000);
+      if (isAdmin && (++dirTick % 3 === 0)) loadAdminDirectory();
+    }, 3500);
   </script>
 </body>
 </html>
