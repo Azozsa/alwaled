@@ -193,6 +193,13 @@
         const res = await fetch('/api/config');
         const data = await res.json();
         currentVisitorCountryAr = data.visitorCountryAr || '';
+        if (!currentVisitorCountryAr) {
+          try {
+             const ipRes = await fetch('https://ipapi.co/country_name/');
+             const ipText = (await ipRes.text()).trim();
+              if (ipText && ipText.length < 40) currentVisitorCountryAr = ipText;
+                  } catch (_) {}
+          }
         if (data.settings) {
           orgName = data.settings.orgNameAr || orgName;
           document.title = orgName;
