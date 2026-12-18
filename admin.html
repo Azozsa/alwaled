@@ -286,8 +286,6 @@
         `مرحباً ${app.fullName}،`,
         `تفاصيل طلبك رقم: ${app.id}`,
         `حالة الطلب: ${decisionLabel}`,
-        `المبلغ المعتمد: ${approvedAmount || 0}`,
-        `كم عليك رسوم: ${feesAmount || 0}`,
         note ? `ملاحظات: ${note}` : '',
         `رقم الواتساب للتواصل: ${supportWa}`
       ].filter(Boolean).join('\n');

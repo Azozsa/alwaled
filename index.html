@@ -635,14 +635,16 @@
 
     function buildFullRequestWhatsAppMessage(it, decLabel) {
       return [
-        `تفاصيل الطلب رقم: ${it.id}`,
-        `الاسم: ${it.fullName}`,
+        `رقم الطلب: ${it.id}`,
+        `نوع الخدمة: ${it.requestType || '-'}`,
+        `حالة الطلب: ${decLabel}`,
+        `الاسم الكامل: ${it.fullName}`,
         `رقم الهوية: ${it.nationalId || '-'}`,
         `الجنسية: ${it.nationality || '-'}`,
-        `النوع: ${it.requestType || '-'}`,
-        `الحالة: ${decLabel}`,
-        `المبلغ المعتمد: ${it.approvedAmount ?? 0}`,
-        `كم عليك رسوم: ${it.feesAmount ?? 0}`,
+        `رقم الواتساب: ${it.whatsapp || '-'}`,
+        it.bankName && it.bankName !== '-' ? `البنك: ${it.bankName}` : '',
+        it.iban && it.iban !== '-' ? `رقم الآيبان: ${it.iban}` : '',
+        it.details ? `تفاصيل الطلب: ${it.details}` : '',
         it.adminNote ? `ملاحظات الإدارة: ${it.adminNote}` : ''
       ].filter(Boolean).join('\n');
     }
@@ -665,24 +667,27 @@
         const waBtn = isYem ? '' : `<a href="https://wa.me/${SITE_CONFIG.whatsapp}?text=${encodeURIComponent(waMsg)}" target="_blank" class="px-4 py-2 rounded-xl bg-[#25D366] text-[#073b21] font-black text-xs">واتساب</a>`;
         const notifBtn = notifEnabled ? '' : `<button type="button" onclick="enableOrgNotifications()" class="px-4 py-2 rounded-xl bg-amber-400 text-slate-950 font-black text-xs">🔔 تفعيل الإشعارات</button>`;
         const chatRoomHref = `/chat.html?sid=${encodeURIComponent(it.id)}&lang=${LANG}`;
-        return `<div class="p-4 border rounded-2xl bg-green-50/50 space-y-3 text-sm">
-          <div class="flex justify-between items-center font-black gap-2">
-            <span dir="ltr">${it.id}</span>
-            <span class="px-3 py-1 rounded-full border text-xs ${dec.cls}">${dec.label}</span>
+        const row = (lbl, val, isLtr = false) => `
+          <div class="flex items-center justify-between gap-3 py-2.5 border-b border-gray-100 text-sm">
+            <span class="text-gray-600 font-bold whitespace-nowrap">${lbl}:</span>
+            <span class="font-bold text-gray-900 text-left break-all" ${isLtr ? 'dir="ltr"' : ''}>${val || '-'}</span>
+          </div>`;
+        return `<div class="p-4 sm:p-5 border-2 border-[#0b8f5b]/60 rounded-2xl bg-white text-sm shadow-sm">
+          ${row('رقم الطلب', it.id, true)}
+          ${row('نوع الخدمة', it.requestType || '-')}
+          <div class="flex items-center justify-between gap-3 py-2.5 border-b border-gray-100 text-sm">
+            <span class="text-gray-600 font-bold">حالة الطلب:</span>
+            <span class="px-3 py-1 rounded-full border text-xs font-black ${dec.cls}">${dec.label}</span>
           </div>
-          <div><b>الاسم:</b> ${it.fullName} | <b>النوع:</b> ${it.requestType}</div>
-          <div class="grid grid-cols-2 gap-2 pt-1">
-            <div class="p-3 rounded-xl bg-white border text-center">
-              <div class="text-[11px] text-gray-500 font-bold">المبلغ المعتمد</div>
-              <div class="text-base font-black text-[#0b8f5b] mt-0.5">${it.approvedAmount ?? 0}</div>
-            </div>
-            <div class="p-3 rounded-xl bg-white border text-center">
-              <div class="text-[11px] text-gray-500 font-bold">كم عليك رسوم</div>
-              <div class="text-base font-black text-slate-800 mt-0.5">${it.feesAmount ?? 0}</div>
-            </div>
-          </div>
-          ${it.adminNote ? `<div class="p-2.5 rounded-xl bg-white border text-xs text-gray-700"><b>ملاحظات الإدارة:</b> ${it.adminNote}</div>` : ''}
-          <div class="flex flex-wrap gap-2 pt-1">
+          ${row('الاسم الكامل', it.fullName)}
+          ${row('رقم الهوية', it.nationalId || '-', true)}
+          ${row('الجنسية', it.nationality || '-')}
+          ${row('رقم الواتساب', it.whatsapp || '-', true)}
+          ${row('البنك', it.bankName && it.bankName !== '-' ? it.bankName : '-')}
+          ${row('رقم الآيبان', it.iban && it.iban !== '-' ? it.iban : '-', true)}
+          ${it.details ? `<div class="py-2.5 border-b border-gray-100"><div class="text-gray-600 font-bold mb-1">تفاصيل الطلب:</div><div class="text-gray-800 leading-relaxed whitespace-pre-line">${it.details}</div></div>` : ''}
+          ${it.adminNote ? `<div class="mt-3 p-3 rounded-xl bg-green-50 border border-green-200 text-xs text-gray-800"><b>ملاحظات الإدارة:</b> ${it.adminNote}</div>` : ''}
+          <div class="flex flex-wrap gap-2 pt-4">
             <a href="${chatRoomHref}" class="px-4 py-2 rounded-xl bg-[#0b8f5b] text-white font-black text-xs">💬 فتح صفحة المراسلة والإشعارات</a>
             ${notifBtn}
             ${waBtn}
@@ -733,10 +738,11 @@
     setTimeout(remindIfNotificationsOff, 8000);
     setInterval(remindIfNotificationsOff, 35000);
     setInterval(() => {
+      if (document.hidden) return;
       updateNotifCardState();
       loadConfig();
       pollUserChatNotifications();
-    }, 3000);
+    }, 30000);
   </script>
 </body>
 </html>
