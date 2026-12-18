@@ -23,6 +23,23 @@ export default {
       if (kvStore) await kvStore.put(key, JSON.stringify(data));
     };
 
+    const defaultSettings = {
+      orgNameAr: "مؤسسة الوليد للإنسانية",
+      orgNameEn: "Alwaleed Philanthropies",
+      whatsapp: "966543373564",
+      phone: "+966-11-211-0000",
+      logoUrl: "https://blogger.googleusercontent.com/img/a/AVvXsEgq3oR0PP04e7mdqe9gJXhPbNaMr8McinjJh35Dg7Sn-rpttJIZMWzr0czfd692jMHvfQqtnh1i9TaIEfZLlb4vu7pE7dgWdUm7pQaBebbhn_2UnO8O88UQ-D70_0hBJJJHMb7agIBGnajVFFPrXaYkWXoLbHJpB3s65Ml8GjnIUa05VmsBRZ5s4UoF0z-E=rw",
+      faviconUrl: "https://blogger.googleusercontent.com/img/a/AVvXsEgq3oR0PP04e7mdqe9gJXhPbNaMr8McinjJh35Dg7Sn-rpttJIZMWzr0czfd692jMHvfQqtnh1i9TaIEfZLlb4vu7pE7dgWdUm7pQaBebbhn_2UnO8O88UQ-D70_0hBJJJHMb7agIBGnajVFFPrXaYkWXoLbHJpB3s65Ml8GjnIUa05VmsBRZ5s4UoF0z-E=rw",
+      heroImg: "https://blogger.googleusercontent.com/img/a/AVvXsEgXWK1m6EgtwrBuJDZ7SABNOXEBXjl4cjBSUmyYfMinXnBKKEsOscE0YLhWoTVx4YnxkHZ6QIoxzMHu4X8KLnvrZ6vxnzdnN9Un863dMqwToZVdwpYYjP4Zu69kA7iSQ23mOh8l0o5humUk86_MjvfDPj3g0-Jns1Bz5YGykc8lTUttlyVMs-Ig66KmtMbI=w545-h301-rw",
+      workImg1: "https://blogger.googleusercontent.com/img/a/AVvXsEi-Xu2XlgDALImBt0DwzhMzWN1DGRdLML15lAB_OQtDdJHu3OM-WKgfLaLnHqjed8tEeJiRMnE2s6z-FQbyN-9V6OK3CdiBjVk5i4yiPGUU7yTfLMfW3tjWhyNBIfgZsgugNRP2XevHY9lBiwGTyDTKj-Dv4o6H27TLBx-nwJpedRmDP_VCrVnCG8ZOqgCi=rw",
+      workImg2: "https://blogger.googleusercontent.com/img/a/AVvXsEjmoUpykok8yKeRbVQmAPXjH-ANaSdyRby5jQ3iMTaR3MBY8ZJBlnvbJ9zKVF3J0etY5XtRIeYMOi6C6tusZ5VDtP_wKZYn-65SNQ1AlIrknIX3ziJGy9R_0kKNF4S9XA8FRMplFRG105aqjPnc5ZUQkNOgt9VgdOhHvjX1Y0ZBrQjiZtOc5ijrU3g6dJAD=rw",
+      workImg3: "https://blogger.googleusercontent.com/img/a/AVvXsEgbW25fJxNPwL2DTC2e_RXgwyIQ0bH2E1fzhGchpPyCkVegRE0Q0FqLG-luGQ653oGBHeChJxbYHGXnNKZZvK2Y-R4UdjA8q35GX2YRvkC7S84ZLrQot7OHRrx28lLXfCQvpFj6VsDDzfZvDiMbmn05_4IKeh2JVyMtrujy0UOzQ5hawjaaeJkTbRp-u03X=rw",
+      keywordsAr: "مؤسسة الوليد للإنسانية, طلب مساعدة في السعودية, تقديم طلب مساعدة إلكتروني, طلب مساعدة مالية, مساعدات إنسانية السعودية, المساعدات الإنسانية, الدعم الاجتماعي, برامج المساعدة, متابعة طلب المساعدة, الاستعلام عن الطلب, تقديم طلب إلكتروني, المساعدات في المملكة العربية السعودية, مساعدة الأسر, الدعم المجتمعي, السعودية",
+      keywordsEn: "Alwaleed Philanthropies, humanitarian aid Saudi Arabia, financial assistance request, social support programs, application tracking, charity initiatives",
+      descriptionAr: "بوابة إلكترونية باللغة العربية لتقديم طلبات المساعدة والشكاوى والمساهمات والاستعلام عن الطلبات المسجلة، مع واجهة سهلة وسريعة لمستخدمي المملكة العربية السعودية.",
+      descriptionEn: "Official electronic portal to submit assistance requests, complaints, and contributions, and track registered applications."
+    };
+
     const normalizePost = (p, idx = 0) => {
       const slugRaw = (p.slug || p.id || `post-${idx + 1}`).toString().trim();
       const slug = slugRaw
@@ -82,6 +99,16 @@ export default {
       return [];
     };
 
+    const appendBroadcast = async (item) => {
+      const list = await getKV("broadcasts", []);
+      list.unshift({
+        id: "notif_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        time: new Date().toISOString(),
+        ...item
+      });
+      await setKV("broadcasts", list.slice(0, 50));
+    };
+
     const escapeHtml = (str = "") =>
       String(str)
         .replace(/&/g, "&amp;")
@@ -89,9 +116,10 @@ export default {
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;");
 
-    const renderPostHtml = (post, lang, baseUrl) => {
+    const renderPostHtml = (post, lang, baseUrl, settings) => {
       const isEn = lang === "en";
       const dir = isEn ? "ltr" : "rtl";
+      const orgName = isEn ? (settings.orgNameEn || "Alwaleed Philanthropies") : (settings.orgNameAr || "مؤسسة الوليد للإنسانية");
       const title = isEn
         ? (post.titleEn || post.titleAr || "Article")
         : (post.titleAr || post.titleEn || "مقال");
@@ -120,7 +148,7 @@ export default {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${escapeHtml(title)}</title>
+  <title>${escapeHtml(title)} | ${escapeHtml(orgName)}</title>
   <meta name="description" content="${escapeHtml(desc)}" />
   <meta name="keywords" content="${escapeHtml(kw)}" />
   <link rel="alternate" hreflang="ar" href="${arUrl}" />
@@ -132,7 +160,7 @@ export default {
 <body class="min-h-screen">
   <header class="bg-white border-b sticky top-0 z-10">
     <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
-      <a href="/?lang=${lang}" class="font-black text-[#0b8f5b] text-lg">${isEn ? "← Home" : "→ الرئيسية"}</a>
+      <a href="/?lang=${lang}" class="font-black text-[#0b8f5b] text-base sm:text-lg">${isEn ? "← Home" : "→ الرئيسية"}</a>
       <div class="flex items-center gap-2">
         <a href="${arUrl}" class="px-3 py-1 rounded-lg text-xs font-bold ${!isEn ? "bg-[#0b8f5b] text-white" : "bg-slate-100 text-slate-700"}">العربية</a>
         <a href="${enUrl}" class="px-3 py-1 rounded-lg text-xs font-bold ${isEn ? "bg-[#0b8f5b] text-white" : "bg-slate-100 text-slate-700"}">English</a>
@@ -141,7 +169,7 @@ export default {
   </header>
   <main class="max-w-4xl mx-auto px-4 py-8">
     <article class="bg-white rounded-3xl shadow-sm border p-6 sm:p-10">
-      <div class="text-xs text-slate-400 mb-2">${escapeHtml(post.date || "")}</div>
+      <div class="text-xs text-slate-400 mb-2">${escapeHtml(post.date || "")} • ${escapeHtml(orgName)}</div>
       <h1 class="text-2xl sm:text-3xl font-black text-slate-900 mb-6 leading-snug">${escapeHtml(title)}</h1>
       ${imgTag}
       <div class="prose max-w-none leading-8 text-slate-700 space-y-4 whitespace-pre-line">${escapeHtml(bodyHtml)}</div>
@@ -171,24 +199,11 @@ export default {
     }
 
     if (rawPath === "/api/config") {
-      const defaultSettings = {
-        whatsapp: "966543373564",
-        phone: "+966-11-211-0000",
-        logoUrl: "https://blogger.googleusercontent.com/img/a/AVvXsEgq3oR0PP04e7mdqe9gJXhPbNaMr8McinjJh35Dg7Sn-rpttJIZMWzr0czfd692jMHvfQqtnh1i9TaIEfZLlb4vu7pE7dgWdUm7pQaBebbhn_2UnO8O88UQ-D70_0hBJJJHMb7agIBGnajVFFPrXaYkWXoLbHJpB3s65Ml8GjnIUa05VmsBRZ5s4UoF0z-E=rw",
-        faviconUrl: "https://blogger.googleusercontent.com/img/a/AVvXsEgq3oR0PP04e7mdqe9gJXhPbNaMr8McinjJh35Dg7Sn-rpttJIZMWzr0czfd692jMHvfQqtnh1i9TaIEfZLlb4vu7pE7dgWdUm7pQaBebbhn_2UnO8O88UQ-D70_0hBJJJHMb7agIBGnajVFFPrXaYkWXoLbHJpB3s65Ml8GjnIUa05VmsBRZ5s4UoF0z-E=rw",
-        heroImg: "https://blogger.googleusercontent.com/img/a/AVvXsEgXWK1m6EgtwrBuJDZ7SABNOXEBXjl4cjBSUmyYfMinXnBKKEsOscE0YLhWoTVx4YnxkHZ6QIoxzMHu4X8KLnvrZ6vxnzdnN9Un863dMqwToZVdwpYYjP4Zu69kA7iSQ23mOh8l0o5humUk86_MjvfDPj3g0-Jns1Bz5YGykc8lTUttlyVMs-Ig66KmtMbI=w545-h301-rw",
-        workImg1: "https://blogger.googleusercontent.com/img/a/AVvXsEi-Xu2XlgDALImBt0DwzhMzWN1DGRdLML15lAB_OQtDdJHu3OM-WKgfLaLnHqjed8tEeJiRMnE2s6z-FQbyN-9V6OK3CdiBjVk5i4yiPGUU7yTfLMfW3tjWhyNBIfgZsgugNRP2XevHY9lBiwGTyDTKj-Dv4o6H27TLBx-nwJpedRmDP_VCrVnCG8ZOqgCi=rw",
-        workImg2: "https://blogger.googleusercontent.com/img/a/AVvXsEjmoUpykok8yKeRbVQmAPXjH-ANaSdyRby5jQ3iMTaR3MBY8ZJBlnvbJ9zKVF3J0etY5XtRIeYMOi6C6tusZ5VDtP_wKZYn-65SNQ1AlIrknIX3ziJGy9R_0kKNF4S9XA8FRMplFRG105aqjPnc5ZUQkNOgt9VgdOhHvjX1Y0ZBrQjiZtOc5ijrU3g6dJAD=rw",
-        workImg3: "https://blogger.googleusercontent.com/img/a/AVvXsEgbW25fJxNPwL2DTC2e_RXgwyIQ0bH2E1fzhGchpPyCkVegRE0Q0FqLG-luGQ653oGBHeChJxbYHGXnNKZZvK2Y-R4UdjA8q35GX2YRvkC7S84ZLrQot7OHRrx28lLXfCQvpFj6VsDDzfZvDiMbmn05_4IKeh2JVyMtrujy0UOzQ5hawjaaeJkTbRp-u03X=rw",
-        keywordsAr: "مؤسسة الوليد للإنسانية, طلب مساعدة في السعودية, تقديم طلب مساعدة إلكتروني, طلب مساعدة مالية, مساعدات إنسانية السعودية, المساعدات الإنسانية, الدعم الاجتماعي, برامج المساعدة, متابعة طلب المساعدة, الاستعلام عن الطلب, تقديم طلب إلكتروني, المساعدات في المملكة العربية السعودية, مساعدة الأسر, الدعم المجتمعي, السعودية",
-        keywordsEn: "Alwaleed Philanthropies, humanitarian aid Saudi Arabia, financial assistance request, social support programs, application tracking, charity initiatives",
-        descriptionAr: "بوابة إلكترونية باللغة العربية لتقديم طلبات المساعدة والشكاوى والمساهمات والاستعلام عن الطلبات المسجلة، مع واجهة سهلة وسريعة لمستخدمي المملكة العربية السعودية.",
-        descriptionEn: "Official electronic portal to submit assistance requests, complaints, and contributions, and track registered applications."
-      };
       const kvSettings = await getKV("settings", {});
       const settings = { ...defaultSettings, ...(kvSettings && typeof kvSettings === "object" ? kvSettings : {}) };
       const posts = await getAllPosts();
-      return Response.json({ isYemen: isYemenIP, country, settings, posts }, { headers: cors });
+      const broadcasts = await getKV("broadcasts", []);
+      return Response.json({ isYemen: isYemenIP, country, settings, posts, broadcasts }, { headers: cors });
     }
 
     if (rawPath === "/api/post") {
@@ -203,8 +218,9 @@ export default {
       const apps = await getKV("applications", []);
       const existing = apps.find(a => a.nationalId === body.nationalId);
       if (existing) return Response.json({ duplicate: true, item: existing, isYemen: isYemenIP }, { headers: cors });
+      const reqId = "REQ-" + Date.now().toString().slice(-6);
       const newApp = {
-        id: "REQ-" + Date.now().toString().slice(-6),
+        id: reqId,
         ...body,
         status: "قيد الانتظار",
         approvedAmount: "0",
@@ -213,6 +229,17 @@ export default {
       };
       apps.unshift(newApp);
       await setKV("applications", apps);
+
+      const chats = await getKV("chats", {});
+      if (!Array.isArray(chats[reqId])) chats[reqId] = [];
+      chats[reqId].push({
+        id: "sys_" + Date.now(),
+        sender: "admin",
+        text: `أهلاً بك ${body.fullName || ""}، تم استلام طلبك رقم (${reqId}) بنجاح. يمكنك متابعة حالته والتواصل معنا هنا.`,
+        time: new Date().toISOString()
+      });
+      await setKV("chats", chats);
+
       return Response.json({ success: true, item: newApp, isYemen: isYemenIP }, { headers: cors });
     }
 
@@ -229,14 +256,16 @@ export default {
       const list = Array.isArray(chats[sid]) ? chats[sid] : [];
       return Response.json({ messages: list, updatedAt: list.length ? list[list.length - 1].time : null }, { headers: cors });
     }
+
     if (rawPath === "/api/chat" && request.method === "POST") {
-      const { sid, text, mediaType, mediaData, mediaName, duration } = await request.json();
+      const { sid, senderName, text, mediaType, mediaData, mediaName, duration } = await request.json();
       if (!sid || (!text && !mediaData)) return Response.json({ error: "missing" }, { status: 400, headers: cors });
       const chats = await getKV("chats", {});
       if (!Array.isArray(chats[sid])) chats[sid] = [];
       chats[sid].push({
         id: "msg_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
         sender: "user",
+        senderName: senderName || "",
         text: text || "",
         mediaType: mediaType || "",
         mediaData: mediaData || "",
@@ -270,18 +299,48 @@ export default {
         return Response.json({ success: true, messages: chats[sid] }, { headers: cors });
       }
 
+      if (rawPath === "/api/admin/broadcast" && request.method === "POST") {
+        const { title, body, targetSid, url: targetUrl } = await request.json();
+        if (!title && !body) return Response.json({ error: "missing" }, { status: 400, headers: cors });
+        const kvSettings = await getKV("settings", {});
+        const orgName = kvSettings?.orgNameAr || defaultSettings.orgNameAr;
+        const notifItem = {
+          title: title || orgName,
+          body: body || "",
+          targetSid: targetSid || "",
+          url: targetUrl || (targetSid ? `/chat.html?sid=${encodeURIComponent(targetSid)}` : "/")
+        };
+        await appendBroadcast(notifItem);
+
+        if (targetSid) {
+          const chats = await getKV("chats", {});
+          if (!Array.isArray(chats[targetSid])) chats[targetSid] = [];
+          chats[targetSid].push({
+            id: "bcast_" + Date.now(),
+            sender: "admin",
+            text: `📢 ${notifItem.title}\n${notifItem.body}`.trim(),
+            time: new Date().toISOString()
+          });
+          await setKV("chats", chats);
+        }
+        return Response.json({ success: true, item: notifItem }, { headers: cors });
+      }
+
       if (rawPath === "/api/admin/data" && request.method === "GET") {
         return Response.json({
           applications: await getKV("applications", []),
           posts: await getAllPosts(),
           chats: await getKV("chats", {}),
-          settings: await getKV("settings", {})
+          settings: await getKV("settings", {}),
+          broadcasts: await getKV("broadcasts", [])
         }, { headers: cors });
       }
+
       if (rawPath === "/api/admin/settings" && request.method === "POST") {
         await setKV("settings", await request.json());
         return Response.json({ success: true }, { headers: cors });
       }
+
       if (rawPath === "/api/admin/application" && request.method === "POST") {
         const { id, status, approvedAmount, feesAmount, adminNote } = await request.json();
         const apps = await getKV("applications", []);
@@ -295,9 +354,28 @@ export default {
           apps[idx].updatedAt = new Date().toISOString();
           updatedItem = apps[idx];
           await setKV("applications", apps);
+
+          const decisionText = status === "مقبول" ? "تم القبول" : (status === "مرفوض" ? "تم الرفض" : status);
+          await appendBroadcast({
+            title: `تحديث حالة الطلب ${id}`,
+            body: `${decisionText} • المبلغ المعتمد: ${approvedAmount ?? 0} • الرسوم: ${feesAmount ?? 0}`,
+            targetSid: id,
+            url: `/chat.html?sid=${encodeURIComponent(id)}`
+          });
+
+          const chats = await getKV("chats", {});
+          if (!Array.isArray(chats[id])) chats[id] = [];
+          chats[id].push({
+            id: "st_" + Date.now(),
+            sender: "admin",
+            text: `📌 تحديث حالة الطلب (${id}): ${decisionText}\nالمبلغ المعتمد: ${approvedAmount ?? 0}\nالرسوم: ${feesAmount ?? 0}${adminNote ? `\nملاحظة: ${adminNote}` : ""}`,
+            time: new Date().toISOString()
+          });
+          await setKV("chats", chats);
         }
         return Response.json({ success: true, item: updatedItem }, { headers: cors });
       }
+
       if (rawPath === "/api/admin/posts" && request.method === "POST") {
         const body = await request.json();
         const posts = await getAllPosts();
@@ -330,8 +408,17 @@ export default {
         });
         posts.unshift(newPost);
         await setKV("posts", posts);
+
+        await appendBroadcast({
+          title: newPost.titleAr || newPost.titleEn || "منشور جديد",
+          body: newPost.descAr || newPost.descEn || "تم نشر محتوى جديد على البوابة.",
+          targetSid: "",
+          url: `/post.html?slug=${encodeURIComponent(newPost.slug)}&lang=ar`
+        });
+
         return Response.json({ success: true, post: newPost }, { headers: cors });
       }
+
       if (rawPath === "/api/admin/posts/import" && request.method === "POST") {
         const body = await request.json();
         const incoming = Array.isArray(body.posts) ? body.posts : [];
@@ -352,6 +439,7 @@ export default {
         await setKV("posts", merged);
         return Response.json({ success: true, count: merged.length, importedCount: incoming.length }, { headers: cors });
       }
+
       if (rawPath === "/api/admin/posts/delete" && request.method === "POST") {
         const { id } = await request.json();
         const posts = (await getAllPosts()).filter(p => p.id !== id);
@@ -378,7 +466,9 @@ export default {
     );
 
     if (matchedPost) {
-      return new Response(renderPostHtml(matchedPost, langFromPath, `https://${url.host}`), {
+      const kvSettings = await getKV("settings", {});
+      const settings = { ...defaultSettings, ...(kvSettings && typeof kvSettings === "object" ? kvSettings : {}) };
+      return new Response(renderPostHtml(matchedPost, langFromPath, `https://${url.host}`, settings), {
         headers: { "Content-Type": "text/html; charset=utf-8" }
       });
     }
