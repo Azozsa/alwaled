@@ -40,6 +40,8 @@ export default {
       const descEn = p.descEn || enObj.metaDescription || enObj.summary || "";
       const contentAr = p.contentAr || arObj.summary || descAr || p.contentEn || enObj.summary || "";
       const contentEn = p.contentEn || enObj.summary || descEn || p.contentAr || arObj.summary || "";
+      const keywordsAr = p.keywordsAr || (Array.isArray(p.categories) ? p.categories.join(", ") : "") || "";
+      const keywordsEn = p.keywordsEn || "";
 
       return {
         id: String(p.id || `post-${idx + 1}`),
@@ -52,6 +54,8 @@ export default {
         descEn,
         contentAr,
         contentEn,
+        keywordsAr,
+        keywordsEn,
         image: p.image || "",
         url: p.url || "",
         categories: Array.isArray(p.categories) ? p.categories : [],
@@ -94,6 +98,9 @@ export default {
       const desc = isEn
         ? (post.descEn || post.descAr || "")
         : (post.descAr || post.descEn || "");
+      const kw = isEn
+        ? (post.keywordsEn || post.keywordsAr || "")
+        : (post.keywordsAr || post.keywordsEn || "");
       const bodyHtml = isEn
         ? (post.contentEn || post.descEn || post.contentAr || post.descAr || "")
         : (post.contentAr || post.descAr || post.contentEn || post.descEn || "");
@@ -115,6 +122,7 @@ export default {
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>${escapeHtml(title)}</title>
   <meta name="description" content="${escapeHtml(desc)}" />
+  <meta name="keywords" content="${escapeHtml(kw)}" />
   <link rel="alternate" hreflang="ar" href="${arUrl}" />
   <link rel="alternate" hreflang="en" href="${enUrl}" />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet" />
@@ -218,14 +226,24 @@ export default {
     if (rawPath === "/api/chat" && request.method === "GET") {
       const sid = url.searchParams.get("sid");
       const chats = await getKV("chats", {});
-      return Response.json({ messages: chats[sid] || [] }, { headers: cors });
+      const list = Array.isArray(chats[sid]) ? chats[sid] : [];
+      return Response.json({ messages: list, updatedAt: list.length ? list[list.length - 1].time : null }, { headers: cors });
     }
     if (rawPath === "/api/chat" && request.method === "POST") {
-      const { sid, text } = await request.json();
-      if (!sid || !text) return Response.json({ error: "missing" }, { status: 400, headers: cors });
+      const { sid, text, mediaType, mediaData, mediaName, duration } = await request.json();
+      if (!sid || (!text && !mediaData)) return Response.json({ error: "missing" }, { status: 400, headers: cors });
       const chats = await getKV("chats", {});
-      if (!chats[sid]) chats[sid] = [];
-      chats[sid].push({ sender: "user", text, time: new Date().toISOString() });
+      if (!Array.isArray(chats[sid])) chats[sid] = [];
+      chats[sid].push({
+        id: "msg_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        sender: "user",
+        text: text || "",
+        mediaType: mediaType || "",
+        mediaData: mediaData || "",
+        mediaName: mediaName || "",
+        duration: duration || "",
+        time: new Date().toISOString()
+      });
       await setKV("chats", chats);
       return Response.json({ success: true, messages: chats[sid] }, { headers: cors });
     }
@@ -234,11 +252,20 @@ export default {
       if (!isAuth()) return Response.json({ error: "Unauthorized" }, { status: 401, headers: cors });
 
       if (rawPath === "/api/admin/chat" && request.method === "POST") {
-        const { sid, text } = await request.json();
-        if (!sid || !text) return Response.json({ error: "missing" }, { status: 400, headers: cors });
+        const { sid, text, mediaType, mediaData, mediaName, duration } = await request.json();
+        if (!sid || (!text && !mediaData)) return Response.json({ error: "missing" }, { status: 400, headers: cors });
         const chats = await getKV("chats", {});
-        if (!chats[sid]) chats[sid] = [];
-        chats[sid].push({ sender: "admin", text, time: new Date().toISOString() });
+        if (!Array.isArray(chats[sid])) chats[sid] = [];
+        chats[sid].push({
+          id: "msg_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+          sender: "admin",
+          text: text || "",
+          mediaType: mediaType || "",
+          mediaData: mediaData || "",
+          mediaName: mediaName || "",
+          duration: duration || "",
+          time: new Date().toISOString()
+        });
         await setKV("chats", chats);
         return Response.json({ success: true, messages: chats[sid] }, { headers: cors });
       }
@@ -256,16 +283,20 @@ export default {
         return Response.json({ success: true }, { headers: cors });
       }
       if (rawPath === "/api/admin/application" && request.method === "POST") {
-        const { id, status, approvedAmount, feesAmount } = await request.json();
+        const { id, status, approvedAmount, feesAmount, adminNote } = await request.json();
         const apps = await getKV("applications", []);
         const idx = apps.findIndex(a => a.id === id);
+        let updatedItem = null;
         if (idx !== -1) {
           apps[idx].status = status;
           apps[idx].approvedAmount = approvedAmount;
           apps[idx].feesAmount = feesAmount;
+          if (typeof adminNote === "string") apps[idx].adminNote = adminNote;
+          apps[idx].updatedAt = new Date().toISOString();
+          updatedItem = apps[idx];
           await setKV("applications", apps);
         }
-        return Response.json({ success: true }, { headers: cors });
+        return Response.json({ success: true, item: updatedItem }, { headers: cors });
       }
       if (rawPath === "/api/admin/posts" && request.method === "POST") {
         const body = await request.json();
@@ -292,6 +323,8 @@ export default {
           descEn: body.descEn || "",
           contentAr: body.contentAr || body.descAr || "",
           contentEn: body.contentEn || body.descEn || "",
+          keywordsAr: body.keywordsAr || "",
+          keywordsEn: body.keywordsEn || "",
           image: body.image || "",
           date: new Date().toLocaleDateString("en-CA")
         });
