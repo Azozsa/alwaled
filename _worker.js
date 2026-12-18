@@ -151,6 +151,116 @@ export default {
       await setKV("broadcasts", list.slice(0, 50));
     };
 
+    // --- Web Push Helpers (VAPID JWT + RFC8291/AESGCM via Web Crypto) ---
+    const b64UrlToBytes = (b64u) => {
+      const b64 = b64u.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (b64u.length % 4)) % 4);
+      const bin = atob(b64);
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    };
+    const bytesToB64Url = (bytes) => {
+      let bin = "";
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    };
+    const createVapidJwt = async (endpoint, subject, pubKeyB64u, privKeyB64u) => {
+      const origin = new URL(endpoint).origin;
+      const header = { typ: "JWT", alg: "ES256" };
+      const payload = { aud: origin, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: subject || "mailto:admin@example.com" };
+      const unsigned = `${bytesToB64Url(new TextEncoder().encode(JSON.stringify(header)))}.${bytesToB64Url(new TextEncoder().encode(JSON.stringify(payload)))}`;
+
+      const pub = b64UrlToBytes(pubKeyB64u);
+      const jwk = {
+        kty: "EC",
+        crv: "P-256",
+        x: bytesToB64Url(pub.slice(1, 33)),
+        y: bytesToB64Url(pub.slice(33, 65)),
+        d: privKeyB64u,
+        ext: true
+      };
+      const key = await crypto.subtle.importKey("jwk", jwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+      const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(unsigned));
+      return `${unsigned}.${bytesToB64Url(new Uint8Array(sig))}`;
+    };
+    const concatBytes = (...arrs) => {
+      const total = arrs.reduce((n, a) => n + a.length, 0);
+      const out = new Uint8Array(total);
+      let off = 0;
+      for (const a of arrs) { out.set(a, off); off += a.length; }
+      return out;
+    };
+    const hkdf = async (salt, ikm, info, len) => {
+      const baseKey = await crypto.subtle.importKey("raw", ikm, "HKDF", false, ["deriveBits"]);
+      const bits = await crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt, info }, baseKey, len * 8);
+      return new Uint8Array(bits);
+    };
+    const encryptPushPayload = async (subscription, payloadObj) => {
+      const p256dh = b64UrlToBytes(subscription.keys.p256dh);
+      const auth = b64UrlToBytes(subscription.keys.auth);
+      const plaintext = new TextEncoder().encode(JSON.stringify(payloadObj));
+
+      const localKeyPair = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+      const localPubRaw = new Uint8Array(await crypto.subtle.exportKey("raw", localKeyPair.publicKey));
+
+      const clientPubKey = await crypto.subtle.importKey("raw", p256dh, { name: "ECDH", namedCurve: "P-256" }, false, []);
+      const sharedSecret = new Uint8Array(await crypto.subtle.deriveBits({ name: "ECDH", public: clientPubKey }, localKeyPair.privateKey, 256));
+
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const prkKey = await hkdf(auth, sharedSecret, concatBytes(new TextEncoder().encode("WebPush: info\0"), p256dh, localPubRaw), 32);
+      const cek = await hkdf(salt, prkKey, new TextEncoder().encode("Content-Encoding: aes128gcm\0"), 16);
+      const nonce = await hkdf(salt, prkKey, new TextEncoder().encode("Content-Encoding: nonce\0"), 12);
+
+      const padded = concatBytes(plaintext, new Uint8Array([2]));
+      const aesKey = await crypto.subtle.importKey("raw", cek, "AES-GCM", false, ["encrypt"]);
+      const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: nonce }, aesKey, padded));
+
+      const rs = new Uint8Array(4);
+      new DataView(rs.buffer).setUint32(0, 4096, false);
+      const header = concatBytes(salt, rs, new Uint8Array([localPubRaw.length]), localPubRaw);
+      return concatBytes(header, cipher);
+    };
+    const sendWebPushToTargets = async ({ targetSid = "", payload }) => {
+      const pubKey = env.VAPID_PUBLIC_KEY || "";
+      const privKey = env.VAPID_PRIVATE_KEY || "";
+      const subject = env.VAPID_SUBJECT || "mailto:General@Alwaleedphilanthropies.Org";
+      if (!pubKey || !privKey || !kvStore) return;
+
+      const subsMap = await getKV("push_subs", {});
+      const entries = Object.entries(subsMap || {});
+      const targets = entries.filter(([key, rec]) => {
+        if (!rec || !rec.subscription || !rec.subscription.endpoint) return false;
+        if (!targetSid) return true;
+        return rec.sid === targetSid || key.endsWith(":" + targetSid);
+      });
+
+      const staleKeys = [];
+      await Promise.all(targets.map(async ([key, rec]) => {
+        try {
+          const sub = rec.subscription;
+          const jwt = await createVapidJwt(sub.endpoint, subject, pubKey, privKey);
+          const body = await encryptPushPayload(sub, payload);
+          const resp = await fetch(sub.endpoint, {
+            method: "POST",
+            headers: {
+              "Authorization": `vapid t=${jwt}, k=${pubKey}`,
+              "Content-Encoding": "aes128gcm",
+              "Content-Type": "application/octet-stream",
+              "TTL": "86400",
+              "Urgency": "high"
+            },
+            body
+          });
+          if (resp.status === 404 || resp.status === 410) staleKeys.push(key);
+        } catch (_) {}
+      }));
+
+      if (staleKeys.length) {
+        for (const k of staleKeys) delete subsMap[k];
+        await setKV("push_subs", subsMap);
+      }
+    };
+
     const escapeHtml = (str = "") =>
       String(str)
         .replace(/&/g, "&amp;")
@@ -334,6 +444,22 @@ export default {
       });
     }
 
+    if (rawPath === "/api/push/public-key" && request.method === "GET") {
+      return Response.json({ publicKey: env.VAPID_PUBLIC_KEY || "" }, { headers: cors });
+    }
+
+    if (rawPath === "/api/push/subscribe" && request.method === "POST") {
+      const { sid, subscription } = await request.json().catch(() => ({}));
+      if (!subscription || !subscription.endpoint) {
+        return Response.json({ error: "invalid_subscription" }, { status: 400, headers: cors });
+      }
+      const subsMap = await getKV("push_subs", {});
+      const key = `${sid || "anon"}:${subscription.endpoint.slice(-24)}`;
+      subsMap[key] = { sid: sid || "", subscription, updatedAt: new Date().toISOString() };
+      await setKV("push_subs", subsMap);
+      return Response.json({ success: true }, { headers: cors });
+    }
+
     if (rawPath === "/api/config") {
       const cacheKey = new Request(`${url.origin}/api/config?country=${encodeURIComponent(country)}`, { method: "GET" });
       const edgeCache = caches && caches.default ? caches.default : null;
@@ -454,21 +580,7 @@ export default {
 
       return Response.json({ success: true, messages: chats[sid], visitorCountryAr: resolvedCountry }, { headers: cors });
     }
-if (rawPath === "/api/push/public-key" && request.method === "GET") {
-      return Response.json({ publicKey: env.VAPID_PUBLIC_KEY || "" }, { headers: cors });
-    }
 
-    if (rawPath === "/api/push/subscribe" && request.method === "POST") {
-      const { sid, subscription } = await request.json().catch(() => ({}));
-      if (!subscription || !subscription.endpoint) {
-        return Response.json({ error: "invalid_subscription" }, { status: 400, headers: cors });
-      }
-      const subsMap = await getKV("push_subs", {});
-      const key = `${sid || "anon"}:${subscription.endpoint.slice(-24)}`;
-      subsMap[key] = { sid: sid || "", subscription, updatedAt: new Date().toISOString() };
-      await setKV("push_subs", subsMap);
-      return Response.json({ success: true }, { headers: cors });
-    }
     if (rawPath.startsWith("/api/admin/")) {
       if (!isAuth()) return Response.json({ error: "Unauthorized" }, { status: 401, headers: adminHeaders });
 
@@ -491,7 +603,12 @@ if (rawPath === "/api/push/public-key" && request.method === "GET") {
         if (ctx && ctx.waitUntil) {
           ctx.waitUntil(sendWebPushToTargets({
             targetSid: sid,
-            payload: { title: defaultSettings.orgNameAr, body: text || "لديك رسالة جديدة", url: `/chat.html?sid=${encodeURIComponent(sid)}`, tag: `chat-${sid}` }
+            payload: {
+              title: defaultSettings.orgNameAr,
+              body: text || "لديك رسالة جديدة",
+              url: `/chat.html?sid=${encodeURIComponent(sid)}`,
+              tag: `chat-${sid}`
+            }
           }));
         }
         return Response.json({ success: true, messages: chats[sid] }, { headers: adminHeaders });
@@ -509,12 +626,6 @@ if (rawPath === "/api/push/public-key" && request.method === "GET") {
           url: targetUrl || (targetSid ? `/chat.html?sid=${encodeURIComponent(targetSid)}` : "/")
         };
         await appendBroadcast(notifItem);
-        if (ctx && ctx.waitUntil) {
-          ctx.waitUntil(sendWebPushToTargets({
-            targetSid: targetSid || "",
-            payload: { title: notifItem.title, body: notifItem.body, url: notifItem.url, tag: "broadcast" }
-          }));
-        }
 
         if (targetSid) {
           const chats = await getKV("chats", {});
@@ -526,6 +637,17 @@ if (rawPath === "/api/push/public-key" && request.method === "GET") {
             time: new Date().toISOString()
           });
           await setKV("chats", chats);
+        }
+        if (ctx && ctx.waitUntil) {
+          ctx.waitUntil(sendWebPushToTargets({
+            targetSid: targetSid || "",
+            payload: {
+              title: notifItem.title,
+              body: notifItem.body,
+              url: notifItem.url,
+              tag: "broadcast"
+            }
+          }));
         }
         return Response.json({ success: true, item: notifItem }, { headers: adminHeaders });
       }
@@ -593,13 +715,19 @@ if (rawPath === "/api/push/public-key" && request.method === "GET") {
             time: new Date().toISOString()
           });
           await setKV("chats", chats);
-        }
-        if (ctx && ctx.waitUntil) {
+
+          if (ctx && ctx.waitUntil) {
             ctx.waitUntil(sendWebPushToTargets({
               targetSid: id,
-              payload: { title: `تحديث حالة الطلب ${id}`, body: `${decisionText} • المبلغ: ${approvedAmount ?? 0}`, url: `/chat.html?sid=${encodeURIComponent(id)}`, tag: `app-${id}` }
+              payload: {
+                title: `تحديث حالة الطلب ${id}`,
+                body: `${decisionText} • المبلغ: ${approvedAmount ?? 0}`,
+                url: `/chat.html?sid=${encodeURIComponent(id)}`,
+                tag: `app-${id}`
+              }
             }));
           }
+        }
         return Response.json({ success: true, item: updatedItem }, { headers: adminHeaders });
       }
 
@@ -749,3 +877,11 @@ if (rawPath === "/api/push/public-key" && request.method === "GET") {
     return assetRes;
   }
 };
+```[cite: 6]
+
+### تذكير سريع قبل النشر
+* تأكد من وجود ملف `sw.js` في جذر المستودع.
+* أضف المتغيرات السرية في Cloudflare (**Workers & Pages** ← اختر المشروع ← **Settings** ← **Variables and Secrets**): `VAPID_PUBLIC_KEY` و`VAPID_PRIVATE_KEY` و`VAPID_SUBJECT`.
+* أعد نشر المشروع ثم افتح الموقع واضغط على زر تفعيل الإشعارات لتسجيل الاشتراك في `ALWALEED_KV`.
+
+هل تريد أن أُعطيك خطوة سريعة لتوليد مفاتيح VAPID أو فحص أي جزء بعد النشر؟
