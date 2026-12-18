@@ -18,6 +18,15 @@
   <link rel="alternate" hreflang="ar-SA" href="https://www.alwaleedphilnthrupies.org/?lang=ar" />
   <link rel="alternate" hreflang="en" href="https://www.alwaleedphilnthrupies.org/?lang=en" />
   <link rel="alternate" hreflang="x-default" href="https://www.alwaleedphilnthrupies.org/" />
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "Organization",
+      "name": "مؤسسة الوليد للإنسانية",
+      "alternateName": "Alwaleed Philanthropies",
+      "url": "https://www.alwaleedphilnthrupies.org/"
+    }
+  </script>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
@@ -33,6 +42,13 @@
     .fab-main:hover { transform: scale(1.06); }
     .chat-menu { display: none; flex-direction: column; gap: 8px; background: #fff; padding: 10px; border-radius: 18px; box-shadow: 0 14px 35px rgba(0,0,0,.18); border: 1px solid #dcebe3; min-width: 210px; }
     .chat-menu.open { display: flex; }
+    @keyframes kenBurnsFlip {
+      0% { opacity: 0; transform: scale(1.06) rotateY(-6deg); }
+      12% { opacity: 1; transform: scale(1) rotateY(0deg); }
+      88% { opacity: 1; transform: scale(1.03) rotateY(2deg); }
+      100% { opacity: 0; transform: scale(1.06) rotateY(6deg); }
+    }
+    .gallery-slide-anim { animation: kenBurnsFlip 4.5s ease-in-out; }
   </style>
 </head>
 <body>
@@ -66,19 +82,21 @@
     </div>
   </header>
 
-  <section id="home-sec" class="relative py-16 px-4 border-b border-gray-100">
-    <div class="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-      <div class="lg:col-span-7 space-y-5">
+  <section id="home-sec" class="relative py-14 px-4 border-b border-gray-100">
+    <div class="max-w-4xl mx-auto space-y-6">
+      <div class="space-y-4">
         <span data-i18n="badge" class="inline-block px-3.5 py-1 rounded-full bg-green-50 text-[#0b8f5b] text-xs font-black">مؤسسة الوليد للإنسانية</span>
         <h1 data-i18n="heroTitle" class="text-3xl sm:text-5xl font-black text-gray-900 leading-tight">نبادر وندعم ونتعاون على مشاريع وحملات خيرية لبناء الأمل</h1>
         <p data-i18n="heroSub" class="text-gray-600 text-base leading-relaxed">بوابة إلكترونية متكاملة لتقديم طلبات المساعدة والشكاوى والمساهمات والاستعلام عن حالة الطلب بسهولة وسرعة.</p>
-        <div class="flex flex-wrap gap-3 pt-2">
+        <div class="flex flex-wrap gap-3 pt-1">
           <a href="#apply-sec" onclick="switchMainTab('apply')" data-i18n="applyBtn" class="px-6 py-3 rounded-xl bg-[#0b8f5b] text-white font-black text-sm shadow-md">تقديم الطلب</a>
           <a href="#apply-sec" onclick="switchMainTab('search')" data-i18n="trackBtn" class="px-6 py-3 rounded-xl border-2 border-[#0b8f5b] text-[#0b8f5b] font-black text-sm">الاستعلام عن الطلب</a>
         </div>
       </div>
-      <div class="lg:col-span-5">
-        <img id="heroImg" src="https://blogger.googleusercontent.com/img/a/AVvXsEgXWK1m6EgtwrBuJDZ7SABNOXEBXjl4cjBSUmyYfMinXnBKKEsOscE0YLhWoTVx4YnxkHZ6QIoxzMHu4X8KLnvrZ6vxnzdnN9Un863dMqwToZVdwpYYjP4Zu69kA7iSQ23mOh8l0o5humUk86_MjvfDPj3g0-Jns1Bz5YGykc8lTUttlyVMs-Ig66KmtMbI=w545-h301-rw" alt="مبادرات المؤسسة" class="w-full h-64 sm:h-72 object-cover rounded-3xl shadow-lg" />
+
+      <div class="relative rounded-3xl overflow-hidden shadow-xl bg-slate-100 border">
+        <img id="heroImg" src="https://blogger.googleusercontent.com/img/a/AVvXsEgXWK1m6EgtwrBuJDZ7SABNOXEBXjl4cjBSUmyYfMinXnBKKEsOscE0YLhWoTVx4YnxkHZ6QIoxzMHu4X8KLnvrZ6vxnzdnN9Un863dMqwToZVdwpYYjP4Zu69kA7iSQ23mOh8l0o5humUk86_MjvfDPj3g0-Jns1Bz5YGykc8lTUttlyVMs-Ig66KmtMbI=w545-h301-rw" alt="مبادرات المؤسسة" class="w-full h-64 sm:h-80 object-cover gallery-slide-anim" />
+        <div id="galleryDots" class="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5 bg-black/35 px-3 py-1.5 rounded-full backdrop-blur-sm"></div>
       </div>
     </div>
   </section>
@@ -247,6 +265,7 @@
       whatsapp: '966543373564',
       orgNameAr: 'مؤسسة الوليد للإنسانية',
       logoUrl: 'https://blogger.googleusercontent.com/img/a/AVvXsEgq3oR0PP04e7mdqe9gJXhPbNaMr8McinjJh35Dg7Sn-rpttJIZMWzr0czfd692jMHvfQqtnh1i9TaIEfZLlb4vu7pE7dgWdUm7pQaBebbhn_2UnO8O88UQ-D70_0hBJJJHMb7agIBGnajVFFPrXaYkWXoLbHJpB3s65Ml8GjnIUa05VmsBRZ5s4UoF0z-E=rw',
+      heroGallery: ['https://blogger.googleusercontent.com/img/a/AVvXsEgXWK1m6EgtwrBuJDZ7SABNOXEBXjl4cjBSUmyYfMinXnBKKEsOscE0YLhWoTVx4YnxkHZ6QIoxzMHu4X8KLnvrZ6vxnzdnN9Un863dMqwToZVdwpYYjP4Zu69kA7iSQ23mOh8l0o5humUk86_MjvfDPj3g0-Jns1Bz5YGykc8lTUttlyVMs-Ig66KmtMbI=w545-h301-rw'],
       posts: [],
       broadcasts: []
     };
@@ -255,6 +274,8 @@
     localStorage.setItem('chat_sid', CHAT_SID);
     let lastBroadcastId = localStorage.getItem('last_broadcast_id') || '';
     let lastSeenChatCount = 0;
+    let galleryIdx = 0;
+    let galleryTimer = null;
 
     function getActiveSessionId() {
       return localStorage.getItem('user_req_id') || CHAT_SID;
@@ -281,36 +302,37 @@
       } catch (_) {}
     }
 
+    function isNotificationsGranted() {
+      return ('Notification' in window && Notification.permission === 'granted');
+    }
+
+    function updateNotifCardState() {
+      const card = document.getElementById('notifPromptCard');
+      if (!card) return;
+      card.style.display = isNotificationsGranted() ? 'none' : 'flex';
+    }
+
     async function enableOrgNotifications() {
-      if (!('Notification' in window)) {
-        document.getElementById('notifCardSub').textContent = 'تم تفعيل التنبيهات الصوتية والداخلية على هذه الصفحة.';
-        return;
-      }
+      if (!('Notification' in window)) return;
       const perm = await Notification.requestPermission();
       updateNotifCardState();
       if (perm === 'granted') {
         playAlertTone();
         new Notification(SITE_CONFIG.orgNameAr, {
           body: 'تم تفعيل إشعارات المؤسسة بنجاح؛ ستصلك إشعارات القبول والرسائل والمنشورات الجديدة.',
-          icon: SITE_CONFIG.logoUrl
+          icon: SITE_CONFIG.logoUrl,
+          badge: SITE_CONFIG.logoUrl
         });
-      }
-    }
-
-    function updateNotifCardState() {
-      const btn = document.getElementById('enableNotifBtn');
-      if ('Notification' in window && Notification.permission === 'granted') {
-        btn.textContent = '✅ الإشعارات مفعلة';
-        btn.className = 'px-4 py-2 rounded-xl bg-emerald-100 text-emerald-900 font-black text-xs whitespace-nowrap';
       }
     }
 
     function pushOrgNotification(title, body, targetUrl) {
       playAlertTone();
-      if ('Notification' in window && Notification.permission === 'granted') {
-        const n = new Notification(`${SITE_CONFIG.orgNameAr} • ${title}`, {
-          body: body || '',
-          icon: SITE_CONFIG.logoUrl
+      if (isNotificationsGranted()) {
+        const n = new Notification(SITE_CONFIG.orgNameAr, {
+          body: `${title}${body ? ' — ' + body : ''}`,
+          icon: SITE_CONFIG.logoUrl,
+          badge: SITE_CONFIG.logoUrl
         });
         n.onclick = () => {
           window.focus();
@@ -398,6 +420,30 @@
       updateWhatsAppVisibility();
     }
 
+    function startHeroGallery(images) {
+      const list = Array.isArray(images) && images.length ? images : [SITE_CONFIG.heroGallery[0]];
+      const imgEl = document.getElementById('heroImg');
+      const dotsEl = document.getElementById('galleryDots');
+      if (galleryTimer) clearInterval(galleryTimer);
+      galleryIdx = 0;
+
+      const showSlide = (i) => {
+        galleryIdx = (i + list.length) % list.length;
+        imgEl.classList.remove('gallery-slide-anim');
+        void imgEl.offsetWidth;
+        imgEl.src = list[galleryIdx];
+        imgEl.classList.add('gallery-slide-anim');
+        dotsEl.innerHTML = list.map((_, idx) =>
+          `<button type="button" onclick="startHeroGallery.go(${idx})" class="w-2.5 h-2.5 rounded-full transition ${idx === galleryIdx ? 'bg-white scale-110' : 'bg-white/45'}"></button>`
+        ).join('');
+      };
+      startHeroGallery.go = (idx) => { showSlide(idx); };
+      showSlide(0);
+      if (list.length > 1) {
+        galleryTimer = setInterval(() => showSlide(galleryIdx + 1), 4500);
+      }
+    }
+
     function applySiteMedia(s) {
       if (!s) return;
       if (s.orgNameAr) {
@@ -411,7 +457,13 @@
         document.getElementById('notifCardLogo').src = s.logoUrl;
       }
       if (s.faviconUrl) document.getElementById('siteFavicon').href = s.faviconUrl;
-      if (s.heroImg) document.getElementById('heroImg').src = s.heroImg;
+      const gallery = Array.isArray(s.heroGallery) && s.heroGallery.length
+        ? s.heroGallery
+        : (s.heroImg ? [s.heroImg] : SITE_CONFIG.heroGallery);
+      if (JSON.stringify(gallery) !== JSON.stringify(SITE_CONFIG.heroGallery)) {
+        SITE_CONFIG.heroGallery = gallery;
+        startHeroGallery(gallery);
+      }
       if (s.workImg1) document.getElementById('workImg1').src = s.workImg1;
       if (s.workImg2) document.getElementById('workImg2').src = s.workImg2;
       if (s.workImg3) document.getElementById('workImg3').src = s.workImg3;
@@ -452,10 +504,28 @@
       } catch (_) {}
     }
 
+    function remindIfNotificationsOff() {
+      if (isNotificationsGranted()) return;
+      const card = document.getElementById('notifPromptCard');
+      if (card) {
+        card.style.display = 'flex';
+        card.classList.add('ring-4', 'ring-amber-300');
+        setTimeout(() => card.classList.remove('ring-4', 'ring-amber-300'), 1400);
+      }
+    }
+
     async function loadConfig() {
       try {
+        const cached = localStorage.getItem('cached_site_config_v1');
+        if (cached && !SITE_CONFIG._hydratedFromCache) {
+          SITE_CONFIG._hydratedFromCache = true;
+          const cData = JSON.parse(cached);
+          if (cData.settings) applySiteMedia(cData.settings);
+          if (Array.isArray(cData.posts)) { SITE_CONFIG.posts = cData.posts; renderPosts(); }
+        }
         const res = await fetch('/api/config');
         const data = await res.json();
+        localStorage.setItem('cached_site_config_v1', JSON.stringify({ settings: data.settings, posts: data.posts }));
         SITE_CONFIG.isYemenIP = data.isYemen === true;
         SITE_CONFIG.whatsapp = data.settings.whatsapp || '966543373564';
         SITE_CONFIG.posts = data.posts || [];
@@ -509,11 +579,13 @@
         localStorage.setItem('user_req_id', data.item.id);
         lastSeenChatCount = 0;
         updateChatLinks();
-        document.getElementById('notifPromptCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
-        status.innerHTML = `<span class="text-green-700">تم تسجيل الطلب بنجاح! رقم الطلب: <b dir="ltr">${data.item.id}</b> — فعّل الإشعارات بالأعلى ليصلك إشعار القبول فوراً.</span>`;
+        status.innerHTML = `<span class="text-green-700">تم تسجيل الطلب بنجاح! رقم الطلب: <b dir="ltr">${data.item.id}</b></span>`;
         switchMainTab('search');
         document.getElementById('searchNationalId').value = data.item.id;
         searchClient();
+        if (!isNotificationsGranted()) {
+          document.getElementById('notifPromptCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
       }
     });
 
@@ -521,6 +593,20 @@
       if (status === 'مقبول') return { label: 'تم القبول', cls: 'bg-emerald-100 text-emerald-800 border-emerald-300' };
       if (status === 'مرفوض') return { label: 'تم الرفض', cls: 'bg-red-100 text-red-800 border-red-300' };
       return { label: status || 'قيد الانتظار', cls: 'bg-amber-100 text-amber-800 border-amber-300' };
+    }
+
+    function buildFullRequestWhatsAppMessage(it, decLabel) {
+      return [
+        `تفاصيل الطلب رقم: ${it.id}`,
+        `الاسم: ${it.fullName}`,
+        `رقم الهوية: ${it.nationalId || '-'}`,
+        `الجنسية: ${it.nationality || '-'}`,
+        `النوع: ${it.requestType || '-'}`,
+        `الحالة: ${decLabel}`,
+        `المبلغ المعتمد: ${it.approvedAmount ?? 0}`,
+        `كم عليك رسوم: ${it.feesAmount ?? 0}`,
+        it.adminNote ? `ملاحظات الإدارة: ${it.adminNote}` : ''
+      ].filter(Boolean).join('\n');
     }
 
     async function searchClient() {
@@ -531,12 +617,15 @@
       const res = await fetch('/api/track?q=' + encodeURIComponent(q));
       const data = await res.json();
       if (!data.items || !data.items.length) { box.innerHTML = '<p class="text-center text-red-600 font-bold">لم يتم العثور على طلب.</p>'; return; }
+      const notifEnabled = isNotificationsGranted();
       box.innerHTML = data.items.map(it => {
         localStorage.setItem('user_req_id', it.id);
         updateChatLinks();
         const dec = formatDecisionLabel(it.status);
         const isYem = data.isYemen || isYemenBlocked() || it.nationality === 'اليمن' || String(it.whatsapp || '').replace(/\D/g, '').startsWith('967');
-        const waBtn = isYem ? '' : `<a href="https://wa.me/${SITE_CONFIG.whatsapp}?text=${encodeURIComponent('متابعة طلب: ' + it.id)}" target="_blank" class="px-4 py-2 rounded-xl bg-[#25D366] text-[#073b21] font-black text-xs">واتساب</a>`;
+        const waMsg = buildFullRequestWhatsAppMessage(it, dec.label);
+        const waBtn = isYem ? '' : `<a href="https://wa.me/${SITE_CONFIG.whatsapp}?text=${encodeURIComponent(waMsg)}" target="_blank" class="px-4 py-2 rounded-xl bg-[#25D366] text-[#073b21] font-black text-xs">واتساب</a>`;
+        const notifBtn = notifEnabled ? '' : `<button type="button" onclick="enableOrgNotifications()" class="px-4 py-2 rounded-xl bg-amber-400 text-slate-950 font-black text-xs">🔔 تفعيل الإشعارات</button>`;
         const chatRoomHref = `/chat.html?sid=${encodeURIComponent(it.id)}&lang=${LANG}`;
         return `<div class="p-4 border rounded-2xl bg-green-50/50 space-y-3 text-sm">
           <div class="flex justify-between items-center font-black gap-2">
@@ -557,7 +646,7 @@
           ${it.adminNote ? `<div class="p-2.5 rounded-xl bg-white border text-xs text-gray-700"><b>ملاحظات الإدارة:</b> ${it.adminNote}</div>` : ''}
           <div class="flex flex-wrap gap-2 pt-1">
             <a href="${chatRoomHref}" class="px-4 py-2 rounded-xl bg-[#0b8f5b] text-white font-black text-xs">💬 فتح صفحة المراسلة والإشعارات</a>
-            <button type="button" onclick="enableOrgNotifications()" class="px-4 py-2 rounded-xl bg-amber-400 text-slate-950 font-black text-xs">🔔 تفعيل الإشعارات</button>
+            ${notifBtn}
             ${waBtn}
           </div>
         </div>`;
@@ -599,13 +688,17 @@
     }
 
     function toggleChatMenu() { document.getElementById('chatMenu').classList.toggle('open'); }
+    startHeroGallery(SITE_CONFIG.heroGallery);
     updateNotifCardState();
     loadConfig();
     pollUserChatNotifications();
+    setTimeout(remindIfNotificationsOff, 8000);
+    setInterval(remindIfNotificationsOff, 35000);
     setInterval(() => {
+      updateNotifCardState();
       loadConfig();
       pollUserChatNotifications();
-    }, 4000);
+    }, 3000);
   </script>
 </body>
 </html>
