@@ -93,6 +93,8 @@
     }
 
     let lastSeenCount = 0;
+    let lastSeenMsgId = localStorage.getItem('last_seen_msg_' + sid) || '';
+    let lastRenderedSignature = '';
     let pendingMedia = null;
     let mediaRecorder = null;
     let audioChunks = [];
@@ -102,6 +104,7 @@
     let allChats = {};
     let allChatMeta = {};
     let dirTick = 0;
+    let swRegistration = null;
 
     function esc(str = '') {
       return String(str)
@@ -121,6 +124,43 @@
         if (u.protocol === 'http:' || u.protocol === 'https:') return u.href;
       } catch (_) {}
       return '';
+    }
+
+    function urlBase64ToUint8Array(base64String) {
+      const padding = '='.repeat((4 - base64String.length % 4) % 4);
+      const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+      const rawData = atob(base64);
+      return Uint8Array.from([...rawData].map(c => c.charCodeAt(0)));
+    }
+
+    async function registerServiceWorker() {
+      if (!('serviceWorker' in navigator)) return null;
+      try {
+        swRegistration = await navigator.serviceWorker.register('/sw.js');
+        return swRegistration;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    async function subscribePushForSession(reg, activeSid) {
+      try {
+        const res = await fetch('/api/push/public-key');
+        const { publicKey } = await res.json();
+        if (!publicKey || !reg || !reg.pushManager) return;
+        let sub = await reg.pushManager.getSubscription();
+        if (!sub) {
+          sub = await reg.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: urlBase64ToUint8Array(publicKey)
+          });
+        }
+        await fetch('/api/push/subscribe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sid: activeSid, subscription: sub.toJSON() })
+        });
+      } catch (_) {}
     }
 
     function syncNotifPermissionUI() {
@@ -212,6 +252,8 @@
     function selectConversation(newSid) {
       sid = newSid;
       lastSeenCount = 0;
+      lastSeenMsgId = localStorage.getItem('last_seen_msg_' + sid) || '';
+      lastRenderedSignature = '';
       refreshHeaderTitle();
       renderConversationList();
       toggleMobileSidebar(false);
@@ -266,38 +308,77 @@
       } catch (_) {}
     }
 
+    function showInAppToast(title, body, targetUrl) {
+      let toast = document.getElementById('inAppToast');
+      if (!toast) {
+        toast = document.createElement('div');
+        toast.id = 'inAppToast';
+        toast.className = 'fixed top-4 left-4 right-4 sm:left-auto sm:right-4 sm:w-96 z-50 bg-slate-900 text-white p-4 rounded-2xl shadow-2xl border border-emerald-400/50 cursor-pointer flex items-start gap-3';
+        document.body.appendChild(toast);
+      }
+      toast.innerHTML = `
+        <img src="${esc(orgLogo)}" class="w-10 h-10 rounded-full bg-white p-1 object-contain flex-shrink-0" />
+        <div class="min-w-0 flex-1">
+          <div class="text-xs font-black text-emerald-300">${esc(title)}</div>
+          <div class="text-xs text-white/95 mt-0.5 break-words">${esc(body)}</div>
+        </div>
+        <button type="button" class="text-white/70 hover:text-white text-sm">✕</button>
+      `;
+      toast.onclick = () => {
+        if (targetUrl) window.location.href = targetUrl;
+        toast.style.display = 'none';
+      };
+      toast.style.display = 'flex';
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => { if (toast) toast.style.display = 'none'; }, 6000);
+    }
+
+    async function showSystemOrSwNotification(title, body, targetUrl, tag = 'chat-msg') {
+      playAlertTone();
+      showInAppToast(title, body, targetUrl);
+
+      if (!('Notification' in window) || Notification.permission !== 'granted') return;
+
+      const reg = swRegistration || (await registerServiceWorker());
+      if (reg && reg.active) {
+        reg.active.postMessage({
+          type: 'SHOW_NOTIFICATION',
+          title,
+          body,
+          icon: orgLogo,
+          badge: orgLogo,
+          tag,
+          url: targetUrl
+        });
+        return;
+      }
+      if (reg && reg.showNotification) {
+        try {
+          await reg.showNotification(title, { body, icon: orgLogo, badge: orgLogo, tag, data: { url: targetUrl } });
+          return;
+        } catch (_) {}
+      }
+      try {
+        new Notification(title, { body, icon: orgLogo, badge: orgLogo });
+      } catch (_) {}
+    }
+
     async function enableNotifications() {
       if (!('Notification' in window)) return;
       const perm = await Notification.requestPermission();
       syncNotifPermissionUI();
       if (perm === 'granted') {
-        playAlertTone();
-        new Notification(orgName, {
-          body: 'تم تفعيل إشعارات المؤسسة بنجاح.',
-          icon: orgLogo,
-          badge: orgLogo
-        });
+        const reg = await registerServiceWorker();
+        if (reg) await subscribePushForSession(reg, sid);
+        showSystemOrSwNotification(orgName, 'تم تفعيل إشعارات المؤسسة بنجاح.', `/chat.html?sid=${encodeURIComponent(sid)}`, 'enabled');
       }
     }
 
     function triggerNewMessageAlert(msg) {
-      playAlertTone();
-      if ('Notification' in window && Notification.permission === 'granted') {
-        const preview = msg.text || (msg.mediaType === 'audio' ? 'رسالة صوتية' : (msg.mediaType === 'video' ? 'مقطع فيديو' : (msg.mediaType === 'image' ? 'صورة مرفقة' : 'مرفق جديد')));
-        const notifTitle = msg.sender === 'admin' ? orgName : `${orgName} • رسالة جديدة`;
-        const opts = {
-          body: preview,
-          icon: orgLogo,
-          badge: orgLogo
-        };
-        const safeImg = safeMediaSrc(msg.mediaData);
-        if (msg.mediaType === 'image' && safeImg && !safeImg.startsWith('data:')) opts.image = safeImg;
-        const n = new Notification(notifTitle, opts);
-        n.onclick = () => {
-          window.focus();
-          window.location.href = `/chat.html?sid=${encodeURIComponent(sid)}${isAdmin ? '&role=admin' : ''}`;
-        };
-      }
+      const preview = msg.text || (msg.mediaType === 'audio' ? 'رسالة صوتية' : (msg.mediaType === 'video' ? 'مقطع فيديو' : (msg.mediaType === 'image' ? 'صورة مرفقة' : 'مرفق جديد')));
+      const notifTitle = msg.sender === 'admin' ? orgName : `${orgName} • رسالة جديدة`;
+      const targetUrl = `/chat.html?sid=${encodeURIComponent(sid)}${isAdmin ? '&role=admin' : ''}`;
+      showSystemOrSwNotification(notifTitle, preview, targetUrl, `msg-${msg.id || Date.now()}`);
     }
 
     function clearAttachment() {
@@ -390,111 +471,54 @@
       return `<a href="${esc(src)}" download="${name}" class="inline-block mt-1.5 text-xs underline font-bold">تحميل المرفق: ${name}</a>`;
     }
 
- let swRegistration = null;
-let lastSeenMsgId = localStorage.getItem('last_seen_msg_' + sid) || '';
-let lastRenderedSignature = '';
-
-async function registerServiceWorker() {
-  if (!('serviceWorker' in navigator)) return null;
-  try {
-    swRegistration = await navigator.serviceWorker.register('/sw.js');
-    return swRegistration;
-  } catch (_) {
-    return null;
-  }
-}
-
-function showInAppToast(title, body, targetUrl) {
-  let toast = document.getElementById('inAppToast');
-  if (!toast) {
-    toast = document.createElement('div');
-    toast.id = 'inAppToast';
-    toast.className = 'fixed top-4 left-4 right-4 sm:left-auto sm:right-4 sm:w-96 z-50 bg-slate-900 text-white p-4 rounded-2xl shadow-2xl border border-emerald-400/50 cursor-pointer flex items-start gap-3';
-    document.body.appendChild(toast);
-  }
-  toast.innerHTML = `
-    <img src="${esc(orgLogo)}" class="w-10 h-10 rounded-full bg-white p-1 object-contain flex-shrink-0" />
-    <div class="min-w-0 flex-1">
-      <div class="text-xs font-black text-emerald-300">${esc(title)}</div>
-      <div class="text-xs text-white/95 mt-0.5 break-words">${esc(body)}</div>
-    </div>
-    <button type="button" class="text-white/70 hover:text-white text-sm">✕</button>
-  `;
-  toast.onclick = () => {
-    if (targetUrl) window.location.href = targetUrl;
-    toast.remove();
-  };
-  toast.style.display = 'flex';
-  clearTimeout(toast._t);
-  toast._t = setTimeout(() => { if (toast) toast.style.display = 'none'; }, 6000);
-}
-
-async function showSystemOrSwNotification(title, body, targetUrl, tag = 'chat-msg') {
-  playAlertTone();
-  showInAppToast(title, body, targetUrl);
-
-  if (!('Notification' in window) || Notification.permission !== 'granted') return;
-
-  const reg = swRegistration || (await registerServiceWorker());
-  if (reg && reg.active) {
-    reg.active.postMessage({
-      type: 'SHOW_NOTIFICATION',
-      title,
-      body,
-      icon: orgLogo,
-      badge: orgLogo,
-      tag,
-      url: targetUrl
-    });
-    return;
-  }
-  if (reg && reg.showNotification) {
-    try {
-      await reg.showNotification(title, { body, icon: orgLogo, badge: orgLogo, tag, data: { url: targetUrl } });
-      return;
-    } catch (_) {}
-  }
-  try {
-    new Notification(title, { body, icon: orgLogo, badge: orgLogo });
-  } catch (_) {}
-}
-
-function triggerNewMessageAlert(msg) {
-  const preview = msg.text || (msg.mediaType === 'audio' ? 'رسالة صوتية' : (msg.mediaType === 'video' ? 'مقطع فيديو' : (msg.mediaType === 'image' ? 'صورة مرفقة' : 'مرفق جديد')));
-  const notifTitle = msg.sender === 'admin' ? orgName : `${orgName} • رسالة جديدة`;
-  const targetUrl = `/chat.html?sid=${encodeURIComponent(sid)}${isAdmin ? '&role=admin' : ''}`;
-  showSystemOrSwNotification(notifTitle, preview, targetUrl, `msg-${msg.id || Date.now()}`);
-}
-
-async function loadMessages(checkNotify = false) {
-  try {
-    const res = await fetch('/api/chat?sid=' + encodeURIComponent(sid) + '&_=' + Date.now(), { cache: 'no-store' });
-    if (!res.ok) return;
-    const data = await res.json();
-    if (data.visitorCountryAr && !currentVisitorCountryAr) currentVisitorCountryAr = data.visitorCountryAr;
-
-    const msgs = Array.isArray(data.messages) ? data.messages : [];
-    const sig = msgs.map(m => `${m.id || ''}:${m.time || ''}:${m.sender || ''}:${(m.text || '').length}`).join('|');
-    if (sig !== lastRenderedSignature) {
-      lastRenderedSignature = sig;
-      renderMessages(msgs);
-    }
-
-    if (msgs.length) {
-      const newest = msgs[msgs.length - 1];
-      const newestKey = String(newest.id || newest.time || msgs.length);
-      const prevKey = localStorage.getItem('last_seen_msg_' + sid) || lastSeenMsgId;
-      const isIncoming = isAdmin ? newest.sender !== 'admin' : newest.sender === 'admin';
-
-      if (checkNotify && prevKey && newestKey !== prevKey && isIncoming) {
-        triggerNewMessageAlert(newest);
+    function renderMessages(msgs) {
+      const area = document.getElementById('messagesArea');
+      if (!msgs.length) {
+        area.innerHTML = `<div class="text-center text-xs text-slate-600 my-auto bg-white/90 py-3 px-4 rounded-2xl self-center">${isAdmin ? 'اختر محادثة من القائمة أو ابدأ بالرد الآن.' : 'ابدأ المراسلة المباشرة مع ' + esc(orgName) + '.'}</div>`;
+        return;
       }
-      lastSeenMsgId = newestKey;
-      localStorage.setItem('last_seen_msg_' + sid, newestKey);
+      area.innerHTML = msgs.map(m => {
+        const mine = isAdmin ? (m.sender === 'admin') : (m.sender === 'user');
+        const senderLabel = m.sender === 'admin' ? orgName : (m.senderName || 'العميل');
+        const timeStr = m.time ? new Date(m.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+        return `<div class="${mine ? 'bubble-user' : 'bubble-admin'}">
+          <div class="text-[10px] font-bold text-slate-500 mb-0.5">${esc(senderLabel)} • ${esc(timeStr)}</div>
+          ${m.text ? `<div class="text-sm text-slate-900 whitespace-pre-line">${esc(m.text)}</div>` : ''}
+          ${renderMedia(m)}
+        </div>`;
+      }).join('');
+      area.scrollTop = area.scrollHeight;
     }
-    lastSeenCount = msgs.length;
-  } catch (_) {}
-}
+
+    async function loadMessages(checkNotify = false) {
+      try {
+        const res = await fetch('/api/chat?sid=' + encodeURIComponent(sid) + '&_=' + Date.now(), { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.visitorCountryAr && !currentVisitorCountryAr) currentVisitorCountryAr = data.visitorCountryAr;
+
+        const msgs = Array.isArray(data.messages) ? data.messages : [];
+        const sig = msgs.map(m => `${m.id || ''}:${m.time || ''}:${m.sender || ''}:${(m.text || '').length}`).join('|');
+        if (sig !== lastRenderedSignature) {
+          lastRenderedSignature = sig;
+          renderMessages(msgs);
+        }
+
+        if (msgs.length) {
+          const newest = msgs[msgs.length - 1];
+          const newestKey = String(newest.id || newest.time || msgs.length);
+          const prevKey = localStorage.getItem('last_seen_msg_' + sid) || lastSeenMsgId;
+          const isIncoming = isAdmin ? newest.sender !== 'admin' : newest.sender === 'admin';
+
+          if (checkNotify && prevKey && newestKey !== prevKey && isIncoming) {
+            triggerNewMessageAlert(newest);
+          }
+          lastSeenMsgId = newestKey;
+          localStorage.setItem('last_seen_msg_' + sid, newestKey);
+        }
+        lastSeenCount = msgs.length;
+      } catch (_) {}
+    }
 
     async function sendMessage() {
       const inp = document.getElementById('msgInput');
@@ -535,6 +559,9 @@ async function loadMessages(checkNotify = false) {
     syncNotifPermissionUI();
     loadSiteInfo();
     refreshHeaderTitle();
+    registerServiceWorker().then(reg => {
+      if (reg && Notification.permission === 'granted') subscribePushForSession(reg, sid);
+    });
     if (isAdmin) {
       document.getElementById('homeReturnLink').href = '/index.html?fromChat=1&role=admin';
       loadAdminDirectory();
@@ -544,7 +571,7 @@ async function loadMessages(checkNotify = false) {
     }
     loadMessages(false);
     setInterval(() => {
-      if (document.hidden) return;
+      if (document.hidden && !isAdmin) return;
       syncNotifPermissionUI();
       loadMessages(true);
       if (isAdmin && (++dirTick % 3 === 0)) loadAdminDirectory();
