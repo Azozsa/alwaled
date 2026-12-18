@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>لوحة الإدارة</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>body{font-family:'Cairo',sans-serif;background:#f1f5f9;}</style>
+</head>
+<body class="p-4 sm:p-8">
+
+  <div id="loginBox" class="max-w-md mx-auto mt-20 bg-white p-8 rounded-3xl shadow-xl text-center">
+    <h1 class="text-2xl font-black text-[#0b8f5b] mb-4">دخول الإدارة</h1>
+    <input id="adminPass" type="password" class="w-full p-3 border rounded-xl mb-4 text-center" placeholder="كلمة المرور (Admin@2026)" />
+    <button onclick="login()" class="w-full py-3 bg-[#0b8f5b] text-white font-black rounded-xl">دخول</button>
+  </div>
+
+  <div id="dashboard" style="display:none;" class="max-w-6xl mx-auto space-y-6">
+    <div class="flex justify-between items-center bg-white p-4 rounded-2xl shadow">
+      <h1 class="text-xl font-black text-[#0b8f5b]">لوحة إدارة الموقع</h1>
+      <button onclick="loadAll()" class="px-4 py-2 bg-gray-100 rounded-xl font-bold text-sm">🔄 تحديث</button>
+    </div>
+
+    <!-- أداة استخراج واستيراد المنشورات من XML أو posts.json -->
+    <div class="bg-white p-6 rounded-2xl shadow space-y-3 border-r-4 border-[#0b8f5b]">
+      <h2 class="font-black text-lg border-b pb-2">📥 أداة استخراج واستيراد المنشورات (XML / posts.json)</h2>
+      <p class="text-xs text-slate-600">
+        اختر ملف تصدير بلوجر (<code>.xml</code>) أو ملف <code>posts.json</code> لاستخراج المنشورات الحية وحفظها في KV مع الحفاظ على مسارات الروابط الأصلية.
+      </p>
+      <div class="flex flex-wrap items-center gap-3">
+        <input id="importFile" type="file" accept=".xml,.json,application/json,text/xml" class="p-2 border rounded-xl text-sm bg-slate-50" />
+        <select id="importMode" class="p-2.5 border rounded-xl text-sm">
+          <option value="merge">دمج مع المنشورات الحالية (تحديث المتطابق)</option>
+          <option value="replace">استبدال كامل للمنشورات</option>
+        </select>
+        <button onclick="downloadExtractedJson()" class="px-4 py-2.5 bg-slate-800 text-white font-bold rounded-xl text-sm">⬇️ تنزيل posts.json</button>
+        <button onclick="importPostsToSite()" class="px-6 py-2.5 bg-[#0b8f5b] text-white font-bold rounded-xl text-sm">🚀 استيراد ونشر في الموقع</button>
+      </div>
+      <div id="importStatus" class="text-xs font-bold text-[#0b8f5b]"></div>
+    </div>
+
+    <!-- نشر منشور جديد -->
+    <div class="bg-white p-6 rounded-2xl shadow space-y-3">
+      <h2 class="font-black text-lg border-b pb-2">📰 نشر منشور جديد</h2>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <input id="titleAr" class="p-2.5 border rounded-xl" placeholder="العنوان بالعربي *" />
+        <input id="titleEn" class="p-2.5 border rounded-xl" placeholder="Title in English *" />
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <textarea id="descAr" rows="3" class="p-2.5 border rounded-xl" placeholder="الوصف / المحتوى بالعربي *"></textarea>
+        <textarea id="descEn" rows="3" class="p-2.5 border rounded-xl" placeholder="Description / Content in English *"></textarea>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <input id="postImg" class="p-2.5 border rounded-xl" placeholder="رابط صورة المنشور (URL)" />
+        <select id="linkMode" onchange="toggleSlugInput()" class="p-2.5 border rounded-xl">
+          <option value="fixed">رابط ثابت</option>
+          <option value="random">رابط عشوائي</option>
+        </select>
+        <input id="postSlug" class="p-2.5 border rounded-xl" placeholder="الرابط الثابت (مثال: housing-2026 أو /2026/08/post.html)" />
+      </div>
+      <button onclick="addPost()" class="px-6 py-2.5 bg-[#0b8f5b] text-white font-bold rounded-xl">نشر المنشور</button>
+      <div id="postsList" class="pt-3 space-y-2"></div>
+    </div>
+
+    <!-- الإعدادات والصور العامة (الشعار، الأيقونة، الهيرو، البطاقات) و SEO -->
+    <div class="bg-white p-6 rounded-2xl shadow space-y-3">
+      <h2 class="font-black text-lg border-b pb-2">⚙️ الإعدادات وصور الموقع (الشعار، الأيقونة، الهيرو، البطاقات) و SEO</h2>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div><label class="text-xs font-bold">رقم الواتساب</label><input id="setWa" class="w-full p-2 border rounded-xl" /></div>
+        <div><label class="text-xs font-bold">رقم الهاتف</label><input id="setPhone" class="w-full p-2 border rounded-xl" /></div>
+        <div><label class="text-xs font-bold">رابط شعار الموقع (Logo URL)</label><input id="setLogo" class="w-full p-2 border rounded-xl" /></div>
+        <div><label class="text-xs font-bold">رابط أيقونة الموقع (Favicon URL)</label><input id="setFavicon" class="w-full p-2 border rounded-xl" /></div>
+        <div><label class="text-xs font-bold">رابط صورة القسم الافتتاحي (Hero Image)</label><input id="setHeroImg" class="w-full p-2 border rounded-xl" /></div>
+        <div><label class="text-xs font-bold">صورة البطاقة الأولى (أعمالنا 1)</label><input id="setWorkImg1" class="w-full p-2 border rounded-xl" /></div>
+        <div><label class="text-xs font-bold">صورة البطاقة الثانية (أعمالنا 2)</label><input id="setWorkImg2" class="w-full p-2 border rounded-xl" /></div>
+        <div><label class="text-xs font-bold">صورة البطاقة الثالثة (أعمالنا 3)</label><input id="setWorkImg3" class="w-full p-2 border rounded-xl" /></div>
+        <div><label class="text-xs font-bold">الكلمات المفتاحية (عربي)</label><textarea id="setKwAr" rows="2" class="w-full p-2 border rounded-xl"></textarea></div>
+        <div><label class="text-xs font-bold">Keywords (English)</label><textarea id="setKwEn" rows="2" class="w-full p-2 border rounded-xl"></textarea></div>
+        <div><label class="text-xs font-bold">الوصف المفتاحي (عربي)</label><textarea id="setDescAr" rows="2" class="w-full p-2 border rounded-xl"></textarea></div>
+        <div><label class="text-xs font-bold">Meta Description (English)</label><textarea id="setDescEn" rows="2" class="w-full p-2 border rounded-xl"></textarea></div>
+      </div>
+      <button onclick="saveSettings()" class="px-6 py-2.5 bg-[#0b8f5b] text-white font-bold rounded-xl">حفظ الإعدادات</button>
+    </div>
+
+    <!-- الطلبات والدردشة -->
+    <div class="bg-white p-6 rounded-2xl shadow">
+      <h2 class="font-black text-lg border-b pb-2 mb-3">📝 الطلبات الواردة</h2>
+      <div id="appsList" class="space-y-3"></div>
+    </div>
+    <div class="bg-white p-6 rounded-2xl shadow">
+      <h2 class="font-black text-lg border-b pb-2 mb-3">💬 الدردشة الحية</h2>
+      <div id="chatsList" class="space-y-3"></div>
+    </div>
+  </div>
+
+  <script>
+    let TOKEN = '';
+    let latestPostsCache = [];
+    const hdr = () => ({ 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + TOKEN });
+    function toggleSlugInput() {
+      document.getElementById('postSlug').style.display = document.getElementById('linkMode').value === 'fixed' ? 'block' : 'none';
+    }
+    async function login() {
+      TOKEN = document.getElementById('adminPass').value;
+      const res = await fetch('/api/admin/data', { headers: hdr() });
+      if (!res.ok) return alert('كلمة المرور غير صحيحة');
+      document.getElementById('loginBox').style.display = 'none';
+      document.getElementById('dashboard').style.display = 'block';
+      renderAll(await res.json());
+    }
+    async function loadAll() { const res = await fetch('/api/admin/data', { headers: hdr() }); renderAll(await res.json()); }
+
+    function parseXmlToPosts(xmlText) {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(xmlText, 'application/xml');
+      const entries = Array.from(doc.getElementsByTagNameNS('*', 'entry'));
+      const out = [];
+      for (const entry of entries) {
+        const getTagVal = (localName) => {
+          const els = entry.getElementsByTagNameNS('*', localName);
+          return els && els.length ? (els[0].textContent || '').trim() : '';
+        };
+        const type = getTagVal('type').toUpperCase();
+        const status = getTagVal('status').toUpperCase();
+        if (type !== 'POST' || status !== 'LIVE') continue;
+
+        const titleAr = getTagVal('title');
+        const rawContent = getTagVal('content');
+        const cleanContent = rawContent
+          .replace(/<response-element[^>]*>[\s\S]*?<\/response-element>/gi, '')
+          .replace(/<cop-mermaid-container[^>]*>[\s\S]*?<\/cop-mermaid-container>/gi, '')
+          .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, '')
+          .trim();
+        const plain = cleanContent.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+        const descAr = plain.length > 220 ? plain.slice(0, 220) + '...' : plain;
+
+        let rawPath = getTagVal('filename');
+        if (!rawPath) {
+          const links = Array.from(entry.getElementsByTagNameNS('*', 'link'));
+          const alt = links.find(l => l.getAttribute('rel') === 'alternate' && l.getAttribute('type') === 'text/html');
+          if (alt && alt.getAttribute('href')) {
+            try { rawPath = new URL(alt.getAttribute('href')).pathname; } catch (_) {}
+          }
+        }
+        if (!rawPath) rawPath = '/post-' + (out.length + 1) + '.html';
+        if (!rawPath.startsWith('/')) rawPath = '/' + rawPath;
+        const slug = rawPath.replace(/^\/+/, '').replace(/\.html$/i, '').replace(/\//g, '-');
+        const imgMatch = cleanContent.match(/<img[^>]+src=["']([^"']+)["']/i);
+        const date = (getTagVal('published') || new Date().toISOString()).slice(0, 10);
+        const idRaw = (getTagVal('id').split('-').pop()) || String(Date.now() + out.length);
+
+        out.push({
+          id: idRaw,
+          slug,
+          path: rawPath,
+          linkMode: 'fixed',
+          titleAr,
+          titleEn: '',
+          descAr,
+          descEn: '',
+          contentAr: cleanContent,
+          contentEn: '',
+          image: imgMatch ? imgMatch[1] : '',
+          date
+        });
+      }
+      return out;
+    }
+
+    async function readSelectedPostsFile() {
+      const fileInput = document.getElementById('importFile');
+      const file = fileInput.files && fileInput.files[0];
+      if (!file) {
+        alert('يرجى اختيار ملف XML أو posts.json أولاً');
+        return null;
+      }
+      const text = await file.text();
+      if (file.name.toLowerCase().endsWith('.json') || text.trim().startsWith('[') || text.trim().startsWith('{')) {
+        const parsed = JSON.parse(text);
+        return Array.isArray(parsed) ? parsed : (parsed.posts || []);
+      }
+      return parseXmlToPosts(text);
+    }
+
+    async function downloadExtractedJson() {
+      try {
+        const extracted = await readSelectedPostsFile();
+        if (!extracted) return;
+        const blob = new Blob([JSON.stringify(extracted, null, 2)], { type: 'application/json;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'posts.json';
+        a.click();
+        URL.revokeObjectURL(a.href);
+        document.getElementById('importStatus').textContent = `تم تجهيز ${extracted.length} منشور في ملف posts.json`;
+      } catch (e) {
+        alert('تعذر قراءة الملف: ' + e.message);
+      }
+    }
+
+    async function importPostsToSite() {
+      try {
+        const extracted = await readSelectedPostsFile();
+        if (!extracted) return;
+        const mode = document.getElementById('importMode').value;
+        const res = await fetch('/api/admin/posts/import', {
+          method: 'POST',
+          headers: hdr(),
+          body: JSON.stringify({ posts: extracted, mode })
+        });
+        const data = await res.json();
+        if (!res.ok) return alert('فشل الاستيراد');
+        document.getElementById('importStatus').textContent = `تم استيراد ${data.importedCount} منشور (الإجمالي في الموقع: ${data.count})`;
+        loadAll();
+      } catch (e) {
+        alert('خطأ أثناء الاستيراد: ' + e.message);
+      }
+    }
+
+    function renderAll(d) {
+      latestPostsCache = d.posts || [];
+      const s = d.settings || {};
+      document.getElementById('setWa').value = s.whatsapp || '966543373564';
+      document.getElementById('setPhone').value = s.phone || '+966-11-211-0000';
+      document.getElementById('setLogo').value = s.logoUrl || '';
+      document.getElementById('setFavicon').value = s.faviconUrl || '';
+      document.getElementById('setHeroImg').value = s.heroImg || '';
+      document.getElementById('setWorkImg1').value = s.workImg1 || '';
+      document.getElementById('setWorkImg2').value = s.workImg2 || '';
+      document.getElementById('setWorkImg3').value = s.workImg3 || '';
+      document.getElementById('setKwAr').value = s.keywordsAr || '';
+      document.getElementById('setKwEn').value = s.keywordsEn || '';
+      document.getElementById('setDescAr').value = s.descriptionAr || '';
+      document.getElementById('setDescEn').value = s.descriptionEn || '';
+
+      document.getElementById('postsList').innerHTML = latestPostsCache.map(p => `
+        <div class="p-3 border rounded-xl flex justify-between items-center text-sm gap-2">
+          <div>
+            <b>${p.titleAr || p.titleEn}</b>
+            <span class="text-xs text-gray-500 block sm:inline">(${p.path || ('/post.html?slug=' + p.slug)})</span>
+          </div>
+          <div class="flex items-center gap-3">
+            <a href="${p.path || ('/post.html?slug=' + encodeURIComponent(p.slug))}" target="_blank" class="text-[#0b8f5b] font-bold text-xs">معاينة</a>
+            <button onclick="delPost('${p.id}')" class="text-red-600 font-bold">حذف</button>
+          </div>
+        </div>`).join('');
+
+      document.getElementById('appsList').innerHTML = (d.applications || []).map(a => `
+        <div class="p-4 border rounded-xl bg-gray-50 flex flex-wrap justify-between gap-2 text-sm">
+          <div><b>${a.id}</b> | ${a.fullName} (${a.nationality}) - ${a.requestType}<br/><span class="text-xs text-gray-500">${a.details} | ${a.whatsapp}</span></div>
+          <div class="flex gap-2 items-center">
+            <select id="st_${a.id}" class="p-1.5 border rounded-lg"><option ${a.status==='قيد الانتظار'?'selected':''}>قيد الانتظار</option><option ${a.status==='مقبول'?'selected':''}>مقبول</option><option ${a.status==='مرفوض'?'selected':''}>مرفوض</option></select>
+            <input id="amt_${a.id}" class="w-24 p-1.5 border rounded-lg" value="${a.approvedAmount||0}" />
+            <input id="fee_${a.id}" class="w-20 p-1.5 border rounded-lg" value="${a.feesAmount||0}" />
+            <button onclick="updApp('${a.id}')" class="px-3 py-1.5 bg-[#0b8f5b] text-white rounded-lg font-bold">حفظ</button>
+          </div>
+        </div>`).join('') || '<p class="text-gray-400">لا توجد طلبات.</p>';
+
+      document.getElementById('chatsList').innerHTML = Object.entries(d.chats || {}).map(([sid, msgs]) => `
+        <div class="p-3 border rounded-xl bg-gray-50 space-y-2 text-sm">
+          <div class="font-bold text-[#0b8f5b]">${sid}</div>
+          <div class="max-h-36 overflow-y-auto space-y-1">${msgs.map(m => `<div><b>${m.sender==='admin'?'أنت':'زائر'}:</b> ${m.text}</div>`).join('')}</div>
+          <div class="flex gap-2">
+            <input id="rep_${sid}" class="flex-1 p-2 border rounded-lg" placeholder="اكتب ردك..." />
+            <button onclick="replyChat('${sid}')" class="px-4 py-2 bg-[#0b8f5b] text-white rounded-lg font-bold">إرسال</button>
+          </div>
+        </div>`).join('') || '<p class="text-gray-400">لا توجد رسائل.</p>';
+    }
+    async function addPost() {
+      await fetch('/api/admin/posts', { method:'POST', headers:hdr(), body:JSON.stringify({
+        titleAr: document.getElementById('titleAr').value,
+        titleEn: document.getElementById('titleEn').value,
+        descAr: document.getElementById('descAr').value,
+        descEn: document.getElementById('descEn').value,
+        image: document.getElementById('postImg').value,
+        linkMode: document.getElementById('linkMode').value,
+        slug: document.getElementById('postSlug').value
+      })});
+      ['titleAr','titleEn','descAr','descEn','postImg','postSlug'].forEach(id => document.getElementById(id).value = '');
+      loadAll();
+    }
+    async function delPost(id) { await fetch('/api/admin/posts/delete', { method:'POST', headers:hdr(), body:JSON.stringify({ id }) }); loadAll(); }
+    async function saveSettings() {
+      await fetch('/api/admin/settings', { method:'POST', headers:hdr(), body:JSON.stringify({
+        whatsapp: document.getElementById('setWa').value.trim(),
+        phone: document.getElementById('setPhone').value.trim(),
+        logoUrl: document.getElementById('setLogo').value.trim(),
+        faviconUrl: document.getElementById('setFavicon').value.trim(),
+        heroImg: document.getElementById('setHeroImg').value.trim(),
+        workImg1: document.getElementById('setWorkImg1').value.trim(),
+        workImg2: document.getElementById('setWorkImg2').value.trim(),
+        workImg3: document.getElementById('setWorkImg3').value.trim(),
+        keywordsAr: document.getElementById('setKwAr').value.trim(),
+        keywordsEn: document.getElementById('setKwEn').value.trim(),
+        descriptionAr: document.getElementById('setDescAr').value.trim(),
+        descriptionEn: document.getElementById('setDescEn').value.trim()
+      })});
+      alert('تم حفظ الإعدادات والصور بنجاح');
+    }
+    async function updApp(id) {
+      await fetch('/api/admin/application', { method:'POST', headers:hdr(), body:JSON.stringify({
+        id, status: document.getElementById('st_'+id).value,
+        approvedAmount: document.getElementById('amt_'+id).value, feesAmount: document.getElementById('fee_'+id).value
+      })});
+      alert('تم التحديث');
+    }
+    async function replyChat(sid) {
+      const text = document.getElementById('rep_'+sid).value.trim();
+      if (!text) return;
+      await fetch('/api/chat', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ sid, sender:'admin', text }) });
+      loadAll();
+    }
+  </script>
+</body>
+</html>

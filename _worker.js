@@ -1,0 +1,331 @@
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const rawPath = url.pathname;
+    const country = request.cf ? request.cf.country : (request.headers.get("cf-ipcountry") || "UNKNOWN");
+    const isYemenIP = country === "YE";
+
+    const cors = {
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type, Authorization",
+    };
+    if (request.method === "OPTIONS") return new Response(null, { headers: cors });
+
+    // استخدام اسم الربط الجديد ALWALEED_KV
+    const kvStore = env.ALWALEED_KV;
+
+    const getKV = async (key, fallback) => {
+      if (!kvStore) return fallback;
+      const val = await kvStore.get(key, "json");
+      return val !== null ? val : fallback;
+    };
+    const setKV = async (key, data) => {
+      if (kvStore) await kvStore.put(key, JSON.stringify(data));
+    };
+
+    const getAllPosts = async () => {
+      const kvPosts = await getKV("posts", null);
+      if (Array.isArray(kvPosts) && kvPosts.length > 0) return kvPosts;
+      if (env.ASSETS) {
+        try {
+          const assetReq = new Request(new URL("/posts.json", url.origin).toString(), request);
+          const res = await env.ASSETS.fetch(assetReq);
+          if (res.ok) {
+            const jsonPosts = await res.json();
+            if (Array.isArray(jsonPosts)) return jsonPosts;
+          }
+        } catch (_) {}
+      }
+      return Array.isArray(kvPosts) ? kvPosts : [];
+    };
+
+    const escapeHtml = (str = "") =>
+      String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+
+    const renderPostHtml = (post, lang, baseUrl) => {
+      const isEn = lang === "en";
+      const dir = isEn ? "ltr" : "rtl";
+      const title = isEn
+        ? (post.titleEn || post.titleAr || "Article")
+        : (post.titleAr || post.titleEn || "مقال");
+      const desc = isEn
+        ? (post.descEn || post.descAr || "")
+        : (post.descAr || post.descEn || "");
+      const bodyHtml = isEn
+        ? (post.contentEn || post.descEn || post.contentAr || post.descAr || "")
+        : (post.contentAr || post.descAr || post.contentEn || post.descEn || "");
+
+      const slugEnc = encodeURIComponent(post.slug || post.id);
+      const arUrl = `${baseUrl}/post.html?slug=${slugEnc}&lang=ar`;
+      const enUrl = `${baseUrl}/post.html?slug=${slugEnc}&lang=en`;
+      const imgTag = post.image
+        ? `<img src="${escapeHtml(post.image)}" alt="${escapeHtml(title)}" class="w-full max-h-[420px] object-cover rounded-2xl mb-6 shadow" />`
+        : "";
+
+      return `<!DOCTYPE html>
+<html lang="${lang}" dir="${dir}">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>${escapeHtml(title)}</title>
+  <meta name="description" content="${escapeHtml(desc)}" />
+  <link rel="alternate" hreflang="ar" href="${arUrl}" />
+  <link rel="alternate" hreflang="en" href="${enUrl}" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>body{font-family:'Cairo',sans-serif;background:#f8fafc;color:#0f172a;}</style>
+</head>
+<body class="min-h-screen">
+  <header class="bg-white border-b sticky top-0 z-10">
+    <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <a href="/?lang=${lang}" class="font-black text-[#0b8f5b] text-lg">${isEn ? "← Home" : "→ الرئيسية"}</a>
+      <div class="flex items-center gap-2">
+        <a href="${arUrl}" class="px-3 py-1 rounded-lg text-xs font-bold ${!isEn ? "bg-[#0b8f5b] text-white" : "bg-slate-100 text-slate-700"}">العربية</a>
+        <a href="${enUrl}" class="px-3 py-1 rounded-lg text-xs font-bold ${isEn ? "bg-[#0b8f5b] text-white" : "bg-slate-100 text-slate-700"}">English</a>
+      </div>
+    </div>
+  </header>
+  <main class="max-w-4xl mx-auto px-4 py-8">
+    <article class="bg-white rounded-3xl shadow-sm border p-6 sm:p-10">
+      <div class="text-xs text-slate-400 mb-2">${escapeHtml(post.date || "")}</div>
+      <h1 class="text-2xl sm:text-3xl font-black text-slate-900 mb-6 leading-snug">${escapeHtml(title)}</h1>
+      ${imgTag}
+      <div class="prose max-w-none leading-8 text-slate-700 space-y-4">${bodyHtml}</div>
+    </article>
+  </main>
+</body>
+</html>`;
+    };
+
+    const ADMIN_PASS = env.ADMIN_PASS || "Admin@2026";
+    const isAuth = () => request.headers.get("Authorization") === `Bearer ${ADMIN_PASS}`;
+
+    if (rawPath === "/sitemap.xml") {
+      const posts = await getAllPosts();
+      const base = `https://${url.host}`;
+      let xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n`;
+      xml += `  <url><loc>${base}/?lang=ar</loc><changefreq>daily</changefreq><priority>1.0</priority></url>\n`;
+      xml += `  <url><loc>${base}/?lang=en</loc><changefreq>daily</changefreq><priority>0.9</priority></url>\n`;
+      for (const p of posts) {
+        const slug = encodeURIComponent(p.slug || p.id);
+        xml += `  <url><loc>${base}/post.html?slug=${slug}&amp;lang=ar</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>\n`;
+        xml += `  <url><loc>${base}/post.html?slug=${slug}&amp;lang=en</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>\n`;
+        if (p.path) {
+          xml += `  <url><loc>${base}${escapeHtml(p.path)}</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>\n`;
+        }
+      }
+      xml += `</urlset>`;
+      return new Response(xml, { headers: { "Content-Type": "application/xml; charset=utf-8" } });
+    }
+
+    if (rawPath === "/api/config") {
+      const settings = await getKV("settings", {
+        whatsapp: "966543373564",
+        phone: "+966-11-211-0000",
+        logoUrl: "https://blogger.googleusercontent.com/img/a/AVvXsEgq3oR0PP04e7mdqe9gJXhPbNaMr8McinjJh35Dg7Sn-rpttJIZMWzr0czfd692jMHvfQqtnh1i9TaIEfZLlb4vu7pE7dgWdUm7pQaBebbhn_2UnO8O88UQ-D70_0hBJJJHMb7agIBGnajVFFPrXaYkWXoLbHJpB3s65Ml8GjnIUa05VmsBRZ5s4UoF0z-E=rw",
+        faviconUrl: "https://blogger.googleusercontent.com/img/a/AVvXsEgq3oR0PP04e7mdqe9gJXhPbNaMr8McinjJh35Dg7Sn-rpttJIZMWzr0czfd692jMHvfQqtnh1i9TaIEfZLlb4vu7pE7dgWdUm7pQaBebbhn_2UnO8O88UQ-D70_0hBJJJHMb7agIBGnajVFFPrXaYkWXoLbHJpB3s65Ml8GjnIUa05VmsBRZ5s4UoF0z-E=rw",
+        heroImg: "https://blogger.googleusercontent.com/img/a/AVvXsEgXWK1m6EgtwrBuJDZ7SABNOXEBXjl4cjBSUmyYfMinXnBKKEsOscE0YLhWoTVx4YnxkHZ6QIoxzMHu4X8KLnvrZ6vxnzdnN9Un863dMqwToZVdwpYYjP4Zu69kA7iSQ23mOh8l0o5humUk86_MjvfDPj3g0-Jns1Bz5YGykc8lTUttlyVMs-Ig66KmtMbI=w545-h301-rw",
+        workImg1: "https://blogger.googleusercontent.com/img/a/AVvXsEi-Xu2XlgDALImBt0DwzhMzWN1DGRdLML15lAB_OQtDdJHu3OM-WKgfLaLnHqjed8tEeJiRMnE2s6z-FQbyN-9V6OK3CdiBjVk5i4yiPGUU7yTfLMfW3tjWhyNBIfgZsgugNRP2XevHY9lBiwGTyDTKj-Dv4o6H27TLBx-nwJpedRmDP_VCrVnCG8ZOqgCi=rw",
+        workImg2: "https://blogger.googleusercontent.com/img/a/AVvXsEjmoUpykok8yKeRbVQmAPXjH-ANaSdyRby5jQ3iMTaR3MBY8ZJBlnvbJ9zKVF3J0etY5XtRIeYMOi6C6tusZ5VDtP_wKZYn-65SNQ1AlIrknIX3ziJGy9R_0kKNF4S9XA8FRMplFRG105aqjPnc5ZUQkNOgt9VgdOhHvjX1Y0ZBrQjiZtOc5ijrU3g6dJAD=rw",
+        workImg3: "https://blogger.googleusercontent.com/img/a/AVvXsEgbW25fJxNPwL2DTC2e_RXgwyIQ0bH2E1fzhGchpPyCkVegRE0Q0FqLG-luGQ653oGBHeChJxbYHGXnNKZZvK2Y-R4UdjA8q35GX2YRvkC7S84ZLrQot7OHRrx28lLXfCQvpFj6VsDDzfZvDiMbmn05_4IKeh2JVyMtrujy0UOzQ5hawjaaeJkTbRp-u03X=rw",
+        keywordsAr: "مؤسسة الوليد للإنسانية, طلب مساعدة في السعودية, تقديم طلب مساعدة إلكتروني, طلب مساعدة مالية, مساعدات إنسانية السعودية, المساعدات الإنسانية, الدعم الاجتماعي, برامج المساعدة, متابعة طلب المساعدة, الاستعلام عن الطلب, تقديم طلب إلكتروني, المساعدات في المملكة العربية السعودية, مساعدة الأسر, الدعم المجتمعي, السعودية",
+        keywordsEn: "Alwaleed Philanthropies, humanitarian aid Saudi Arabia, financial assistance request, social support programs, application tracking, charity initiatives",
+        descriptionAr: "بوابة إلكترونية باللغة العربية لتقديم طلبات المساعدة والشكاوى والمساهمات والاستعلام عن الطلبات المسجلة، مع واجهة سهلة وسريعة لمستخدمي المملكة العربية السعودية.",
+        descriptionEn: "Official electronic portal to submit assistance requests, complaints, and contributions, and track registered applications."
+      });
+      const posts = await getAllPosts();
+      return Response.json({ isYemen: isYemenIP, country, settings, posts }, { headers: cors });
+    }
+
+    if (rawPath === "/api/post") {
+      const slug = (url.searchParams.get("slug") || "").trim();
+      const posts = await getAllPosts();
+      const post = posts.find(p => p.slug === slug || p.id === slug || p.path === slug) || null;
+      return Response.json({ post, isYemen: isYemenIP }, { headers: cors });
+    }
+
+    if (rawPath === "/api/apply" && request.method === "POST") {
+      const body = await request.json();
+      const apps = await getKV("applications", []);
+      const existing = apps.find(a => a.nationalId === body.nationalId);
+      if (existing) return Response.json({ duplicate: true, item: existing, isYemen: isYemenIP }, { headers: cors });
+      const newApp = {
+        id: "REQ-" + Date.now().toString().slice(-6),
+        ...body,
+        status: "قيد الانتظار",
+        approvedAmount: "0",
+        feesAmount: "0",
+        createdAt: new Date().toISOString()
+      };
+      apps.unshift(newApp);
+      await setKV("applications", apps);
+      return Response.json({ success: true, item: newApp, isYemen: isYemenIP }, { headers: cors });
+    }
+
+    if (rawPath === "/api/track" && request.method === "GET") {
+      const q = (url.searchParams.get("q") || "").trim();
+      const apps = await getKV("applications", []);
+      const found = apps.filter(a => a.id === q || a.nationalId === q);
+      return Response.json({ items: found, isYemen: isYemenIP }, { headers: cors });
+    }
+
+    if (rawPath === "/api/chat" && request.method === "GET") {
+      const sid = url.searchParams.get("sid");
+      const chats = await getKV("chats", {});
+      return Response.json({ messages: chats[sid] || [] }, { headers: cors });
+    }
+    if (rawPath === "/api/chat" && request.method === "POST") {
+      const { sid, sender, text } = await request.json();
+      if (!sid || !text) return Response.json({ error: "missing" }, { status: 400, headers: cors });
+      const chats = await getKV("chats", {});
+      if (!chats[sid]) chats[sid] = [];
+      chats[sid].push({ sender: sender || "user", text, time: new Date().toISOString() });
+      await setKV("chats", chats);
+      return Response.json({ success: true, messages: chats[sid] }, { headers: cors });
+    }
+
+    if (rawPath.startsWith("/api/admin/")) {
+      if (!isAuth()) return Response.json({ error: "Unauthorized" }, { status: 401, headers: cors });
+      if (rawPath === "/api/admin/data" && request.method === "GET") {
+        return Response.json({
+          applications: await getKV("applications", []),
+          posts: await getAllPosts(),
+          chats: await getKV("chats", {}),
+          settings: await getKV("settings", {})
+        }, { headers: cors });
+      }
+      if (rawPath === "/api/admin/settings" && request.method === "POST") {
+        await setKV("settings", await request.json());
+        return Response.json({ success: true }, { headers: cors });
+      }
+      if (rawPath === "/api/admin/application" && request.method === "POST") {
+        const { id, status, approvedAmount, feesAmount } = await request.json();
+        const apps = await getKV("applications", []);
+        const idx = apps.findIndex(a => a.id === id);
+        if (idx !== -1) {
+          apps[idx].status = status;
+          apps[idx].approvedAmount = approvedAmount;
+          apps[idx].feesAmount = feesAmount;
+          await setKV("applications", apps);
+        }
+        return Response.json({ success: true }, { headers: cors });
+      }
+      if (rawPath === "/api/admin/posts" && request.method === "POST") {
+        const body = await request.json();
+        const posts = await getAllPosts();
+        const randomSlug = "p-" + Math.random().toString(36).slice(2, 9);
+        const rawSlugInput = (body.slug || "").trim();
+        const cleanSlug = rawSlugInput
+          .toLowerCase()
+          .replace(/\.html$/i, "")
+          .replace(/[^a-z0-9/_-]+/g, "-")
+          .replace(/^\/+|\/+$/g, "")
+          .replace(/\//g, "-");
+        const slug = body.linkMode === "random" ? randomSlug : (cleanSlug || randomSlug);
+        const customPath = rawSlugInput.startsWith("/") ? rawSlugInput : `/${slug}.html`;
+
+        const newPost = {
+          id: Date.now().toString(),
+          slug,
+          path: customPath,
+          linkMode: body.linkMode || "fixed",
+          titleAr: body.titleAr || "",
+          titleEn: body.titleEn || "",
+          descAr: body.descAr || "",
+          descEn: body.descEn || "",
+          contentAr: body.contentAr || body.descAr || "",
+          contentEn: body.contentEn || body.descEn || "",
+          image: body.image || "",
+          date: new Date().toLocaleDateString("en-CA")
+        };
+        posts.unshift(newPost);
+        await setKV("posts", posts);
+        return Response.json({ success: true, post: newPost }, { headers: cors });
+      }
+      if (rawPath === "/api/admin/posts/import" && request.method === "POST") {
+        const body = await request.json();
+        const incoming = Array.isArray(body.posts) ? body.posts : [];
+        const mode = body.mode === "replace" ? "replace" : "merge";
+        const current = mode === "replace" ? [] : await getAllPosts();
+        const mapByKey = new Map();
+
+        for (const p of current) {
+          mapByKey.set(p.path || p.slug || p.id, p);
+        }
+        for (const p of incoming) {
+          const slug = (p.slug || p.id || ("p-" + Math.random().toString(36).slice(2, 8))).toString();
+          const pathVal = p.path || `/${slug}.html`;
+          const normalized = {
+            id: String(p.id || (Date.now() + Math.random())),
+            slug,
+            path: pathVal,
+            linkMode: p.linkMode || "fixed",
+            titleAr: p.titleAr || "",
+            titleEn: p.titleEn || "",
+            descAr: p.descAr || "",
+            descEn: p.descEn || "",
+            contentAr: p.contentAr || p.descAr || "",
+            contentEn: p.contentEn || p.descEn || "",
+            image: p.image || "",
+            date: p.date || new Date().toLocaleDateString("en-CA")
+          };
+          mapByKey.set(pathVal, normalized);
+        }
+
+        const merged = Array.from(mapByKey.values());
+        await setKV("posts", merged);
+        return Response.json({ success: true, count: merged.length, importedCount: incoming.length }, { headers: cors });
+      }
+      if (rawPath === "/api/admin/posts/delete" && request.method === "POST") {
+        const { id } = await request.json();
+        const posts = (await getAllPosts()).filter(p => p.id !== id);
+        await setKV("posts", posts);
+        return Response.json({ success: true }, { headers: cors });
+      }
+    }
+
+    let langFromPath = url.searchParams.get("lang") === "en" ? "en" : "ar";
+    let lookupPath = rawPath;
+    if (rawPath.startsWith("/en/")) {
+      langFromPath = "en";
+      lookupPath = rawPath.slice(3) || "/";
+    } else if (rawPath.startsWith("/ar/")) {
+      langFromPath = "ar";
+      lookupPath = rawPath.slice(3) || "/";
+    }
+
+    const posts = await getAllPosts();
+    const matchedPost = posts.find(p =>
+      p.path === lookupPath ||
+      p.path === rawPath ||
+      `/${p.slug}.html` === lookupPath
+    );
+
+    if (matchedPost) {
+      return new Response(renderPostHtml(matchedPost, langFromPath, `https://${url.host}`), {
+        headers: { "Content-Type": "text/html; charset=utf-8" }
+      });
+    }
+
+    const assetRes = await env.ASSETS.fetch(request);
+    if (rawPath === "/" || rawPath === "/index.html") {
+      const lang = url.searchParams.get("lang") === "en" ? "en" : "ar";
+      const settings = await getKV("settings", null);
+      if (settings && env.HTMLRewriter) {
+        const kw = lang === "en" ? (settings.keywordsEn || settings.keywordsAr) : (settings.keywordsAr || settings.keywordsEn);
+        const desc = lang === "en" ? (settings.descriptionEn || settings.descriptionAr) : (settings.descriptionAr || settings.descriptionEn);
+        return new HTMLRewriter()
+          .on('html', { element(e) { e.setAttribute("lang", lang); e.setAttribute("dir", lang === "en" ? "ltr" : "rtl"); } })
+          .on('meta[name="keywords"]', { element(e) { if (kw) e.setAttribute("content", kw); } })
+          .on('meta[name="description"]', { element(e) { if (desc) e.setAttribute("content", desc); } })
+          .transform(assetRes);
+      }
+    }
+    return assetRes;
+  }
+};
