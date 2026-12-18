@@ -1,8 +1,9 @@
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const rawPath = url.pathname;
-    const country = request.cf ? request.cf.country : (request.headers.get("cf-ipcountry") || "UNKNOWN");
+    const cfCountry = (request.cf && request.cf.country) || request.headers.get("cf-ipcountry") || "";
+    const country = cfCountry.toUpperCase();
     const isYemenIP = country === "YE";
 
     const REGION_NAMES_AR = {
@@ -28,9 +29,10 @@ export default {
       US: "الولايات المتحدة",
       GB: "بريطانيا",
       DE: "ألمانيا",
-      FR: "فرنسا"
+      FR: "فرنسا",
+      NL: "هولندا"
     };
-    const visitorCountryAr = REGION_NAMES_AR[country] || (country && country !== "UNKNOWN" ? country : "دولة غير محددة");
+    const visitorCountryAr = REGION_NAMES_AR[country] || (country && country !== "UNKNOWN" ? country : "");
 
     const cors = {
       "Access-Control-Allow-Origin": "*",
@@ -58,6 +60,9 @@ export default {
       logoUrl: "https://blogger.googleusercontent.com/img/a/AVvXsEgq3oR0PP04e7mdqe9gJXhPbNaMr8McinjJh35Dg7Sn-rpttJIZMWzr0czfd692jMHvfQqtnh1i9TaIEfZLlb4vu7pE7dgWdUm7pQaBebbhn_2UnO8O88UQ-D70_0hBJJJHMb7agIBGnajVFFPrXaYkWXoLbHJpB3s65Ml8GjnIUa05VmsBRZ5s4UoF0z-E=rw",
       faviconUrl: "https://blogger.googleusercontent.com/img/a/AVvXsEgq3oR0PP04e7mdqe9gJXhPbNaMr8McinjJh35Dg7Sn-rpttJIZMWzr0czfd692jMHvfQqtnh1i9TaIEfZLlb4vu7pE7dgWdUm7pQaBebbhn_2UnO8O88UQ-D70_0hBJJJHMb7agIBGnajVFFPrXaYkWXoLbHJpB3s65Ml8GjnIUa05VmsBRZ5s4UoF0z-E=rw",
       heroImg: "https://blogger.googleusercontent.com/img/a/AVvXsEgXWK1m6EgtwrBuJDZ7SABNOXEBXjl4cjBSUmyYfMinXnBKKEsOscE0YLhWoTVx4YnxkHZ6QIoxzMHu4X8KLnvrZ6vxnzdnN9Un863dMqwToZVdwpYYjP4Zu69kA7iSQ23mOh8l0o5humUk86_MjvfDPj3g0-Jns1Bz5YGykc8lTUttlyVMs-Ig66KmtMbI=w545-h301-rw",
+      heroGallery: [
+        "https://blogger.googleusercontent.com/img/a/AVvXsEgXWK1m6EgtwrBuJDZ7SABNOXEBXjl4cjBSUmyYfMinXnBKKEsOscE0YLhWoTVx4YnxkHZ6QIoxzMHu4X8KLnvrZ6vxnzdnN9Un863dMqwToZVdwpYYjP4Zu69kA7iSQ23mOh8l0o5humUk86_MjvfDPj3g0-Jns1Bz5YGykc8lTUttlyVMs-Ig66KmtMbI=w545-h301-rw"
+      ],
       workImg1: "https://blogger.googleusercontent.com/img/a/AVvXsEi-Xu2XlgDALImBt0DwzhMzWN1DGRdLML15lAB_OQtDdJHu3OM-WKgfLaLnHqjed8tEeJiRMnE2s6z-FQbyN-9V6OK3CdiBjVk5i4yiPGUU7yTfLMfW3tjWhyNBIfgZsgugNRP2XevHY9lBiwGTyDTKj-Dv4o6H27TLBx-nwJpedRmDP_VCrVnCG8ZOqgCi=rw",
       workImg2: "https://blogger.googleusercontent.com/img/a/AVvXsEjmoUpykok8yKeRbVQmAPXjH-ANaSdyRby5jQ3iMTaR3MBY8ZJBlnvbJ9zKVF3J0etY5XtRIeYMOi6C6tusZ5VDtP_wKZYn-65SNQ1AlIrknIX3ziJGy9R_0kKNF4S9XA8FRMplFRG105aqjPnc5ZUQkNOgt9VgdOhHvjX1Y0ZBrQjiZtOc5ijrU3g6dJAD=rw",
       workImg3: "https://blogger.googleusercontent.com/img/a/AVvXsEgbW25fJxNPwL2DTC2e_RXgwyIQ0bH2E1fzhGchpPyCkVegRE0Q0FqLG-luGQ653oGBHeChJxbYHGXnNKZZvK2Y-R4UdjA8q35GX2YRvkC7S84ZLrQot7OHRrx28lLXfCQvpFj6VsDDzfZvDiMbmn05_4IKeh2JVyMtrujy0UOzQ5hawjaaeJkTbRp-u03X=rw",
@@ -170,6 +175,20 @@ export default {
         ? `<div class="mt-8 pt-5 border-t"><a href="${escapeHtml(post.url)}" target="_blank" rel="noopener noreferrer" class="inline-block px-5 py-2.5 rounded-xl bg-[#0b8f5b] text-white font-bold text-sm">${isEn ? "Visit Portal Link →" : "الانتقال إلى الرابط المعتمد ←"}</a></div>`
         : "";
 
+      const jsonLd = JSON.stringify({
+        "@context": "https://schema.org",
+        "@type": "Article",
+        "headline": title,
+        "description": desc,
+        "image": post.image || settings.logoUrl || "",
+        "datePublished": post.date || new Date().toISOString().slice(0, 10),
+        "publisher": {
+          "@type": "Organization",
+          "name": orgName,
+          "logo": { "@type": "ImageObject", "url": settings.logoUrl || "" }
+        }
+      });
+
       return `<!DOCTYPE html>
 <html lang="${lang}" dir="${dir}">
 <head>
@@ -178,8 +197,11 @@ export default {
   <title>${escapeHtml(title)} | ${escapeHtml(orgName)}</title>
   <meta name="description" content="${escapeHtml(desc)}" />
   <meta name="keywords" content="${escapeHtml(kw)}" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <link rel="canonical" href="${isEn ? enUrl : arUrl}" />
   <link rel="alternate" hreflang="ar" href="${arUrl}" />
   <link rel="alternate" hreflang="en" href="${enUrl}" />
+  <script type="application/ld+json">${jsonLd}</script>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <style>body{font-family:'Cairo',sans-serif;background:#f8fafc;color:#0f172a;}</style>
@@ -210,27 +232,43 @@ export default {
     const ADMIN_PASS = env.ADMIN_PASS || "Admin@2026";
     const isAuth = () => request.headers.get("Authorization") === `Bearer ${ADMIN_PASS}`;
 
+    if (rawPath === "/robots.txt") {
+      const base = `https://${url.host}`;
+      const txt = `User-agent: *\nAllow: /\nDisallow: /admin.html\nDisallow: /api/\nSitemap: ${base}/sitemap.xml\n`;
+      return new Response(txt, {
+        headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600" }
+      });
+    }
+
     if (rawPath === "/sitemap.xml") {
       const posts = await getAllPosts();
       const base = `https://${url.host}`;
       let xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n`;
-      xml += `  <url><loc>${base}/?lang=ar</loc><changefreq>daily</changefreq><priority>1.0</priority></url>\n`;
-      xml += `  <url><loc>${base}/?lang=en</loc><changefreq>daily</changefreq><priority>0.9</priority></url>\n`;
+      xml += `  <url><loc>${base}/?lang=ar</loc><changefreq>hourly</changefreq><priority>1.0</priority></url>\n`;
+      xml += `  <url><loc>${base}/?lang=en</loc><changefreq>hourly</changefreq><priority>0.9</priority></url>\n`;
       for (const p of posts) {
         const slug = encodeURIComponent(p.slug || p.id);
-        xml += `  <url><loc>${base}/post.html?slug=${slug}&amp;lang=ar</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>\n`;
-        xml += `  <url><loc>${base}/post.html?slug=${slug}&amp;lang=en</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>\n`;
+        xml += `  <url><loc>${base}/post.html?slug=${slug}&amp;lang=ar</loc><changefreq>daily</changefreq><priority>0.85</priority></url>\n`;
+        xml += `  <url><loc>${base}/post.html?slug=${slug}&amp;lang=en</loc><changefreq>daily</changefreq><priority>0.8</priority></url>\n`;
       }
       xml += `</urlset>`;
-      return new Response(xml, { headers: { "Content-Type": "application/xml; charset=utf-8" } });
+      return new Response(xml, {
+        headers: { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=300" }
+      });
     }
 
     if (rawPath === "/api/config") {
       const kvSettings = await getKV("settings", {});
       const settings = { ...defaultSettings, ...(kvSettings && typeof kvSettings === "object" ? kvSettings : {}) };
+      if (!Array.isArray(settings.heroGallery) || !settings.heroGallery.length) {
+        settings.heroGallery = [settings.heroImg || defaultSettings.heroImg].filter(Boolean);
+      }
       const posts = await getAllPosts();
       const broadcasts = await getKV("broadcasts", []);
-      return Response.json({ isYemen: isYemenIP, country, visitorCountryAr, settings, posts, broadcasts }, { headers: cors });
+      return Response.json(
+        { isYemen: isYemenIP, country, visitorCountryAr, settings, posts, broadcasts },
+        { headers: { ...cors, "Cache-Control": "public, max-age=5, stale-while-revalidate=30" } }
+      );
     }
 
     if (rawPath === "/api/post") {
@@ -282,11 +320,12 @@ export default {
       const chats = await getKV("chats", {});
       const meta = await getKV("chat_meta", {});
       const list = Array.isArray(chats[sid]) ? chats[sid] : [];
+      const savedCountry = meta[sid]?.countryAr || list.find(m => m.countryAr)?.countryAr || visitorCountryAr || "";
       return Response.json({
         messages: list,
-        visitorCountryAr: meta[sid]?.countryAr || visitorCountryAr,
+        visitorCountryAr: savedCountry,
         updatedAt: list.length ? list[list.length - 1].time : null
-      }, { headers: cors });
+      }, { headers: { ...cors, "Cache-Control": "no-cache" } });
     }
 
     if (rawPath === "/api/chat" && request.method === "POST") {
@@ -294,7 +333,8 @@ export default {
       if (!sid || (!text && !mediaData)) return Response.json({ error: "missing" }, { status: 400, headers: cors });
       const chats = await getKV("chats", {});
       if (!Array.isArray(chats[sid])) chats[sid] = [];
-      const resolvedCountry = countryAr || visitorCountryAr;
+      const meta = await getKV("chat_meta", {});
+      const resolvedCountry = countryAr || visitorCountryAr || meta[sid]?.countryAr || "";
       chats[sid].push({
         id: "msg_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
         sender: "user",
@@ -309,12 +349,13 @@ export default {
       });
       await setKV("chats", chats);
 
-      const meta = await getKV("chat_meta", {});
-      meta[sid] = {
-        countryAr: meta[sid]?.countryAr || resolvedCountry,
-        countryCode: meta[sid]?.countryCode || country
-      };
-      await setKV("chat_meta", meta);
+      if (resolvedCountry || country) {
+        meta[sid] = {
+          countryAr: resolvedCountry || meta[sid]?.countryAr || "",
+          countryCode: country || meta[sid]?.countryCode || ""
+        };
+        await setKV("chat_meta", meta);
+      }
 
       return Response.json({ success: true, messages: chats[sid], visitorCountryAr: resolvedCountry }, { headers: cors });
     }
