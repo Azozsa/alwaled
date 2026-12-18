@@ -323,6 +323,17 @@
         .replace(/"/g, '&quot;');
     }
 
+    function safeImageSrc(raw = '', fallback = DEFAULT_MEDIA.hero) {
+      const s = String(raw || '').trim();
+      if (!s) return fallback;
+      if (s.startsWith('/assets/')) return s;
+      try {
+        const u = new URL(s, window.location.origin);
+        if (u.protocol === 'http:' || u.protocol === 'https:') return u.href;
+      } catch (_) {}
+      return fallback;
+    }
+
     window.addEventListener('scroll', () => {
       document.getElementById('mainHeader').classList.toggle('is-stuck', window.scrollY > 50);
     });
@@ -608,16 +619,6 @@
       } catch (_) {}
     }
 
-    function remindIfNotificationsOff() {
-      if (isNotificationsGranted()) return;
-      const card = document.getElementById('notifPromptCard');
-      if (card) {
-        card.style.display = 'flex';
-        card.classList.add('ring-4', 'ring-amber-300');
-        setTimeout(() => card.classList.remove('ring-4', 'ring-amber-300'), 1400);
-      }
-    }
-
     function withCacheBust(url, ver) {
       if (!url || !ver) return url;
       if (url.startsWith('data:') || url.startsWith('blob:') || url.startsWith('/assets/')) return url;
@@ -819,11 +820,13 @@
       const grid = document.getElementById('postsGrid');
       const posts = SITE_CONFIG.posts || [];
       if (!posts.length) { grid.innerHTML = '<p class="col-span-3 text-center text-gray-400">لا توجد منشورات بعد.</p>'; return; }
-      grid.innerHTML = posts.map(p => {
+      grid.innerHTML = posts.map((p, idx) => {
         const { title, desc } = getPostText(p, LANG);
         const postUrl = `post.html?slug=${encodeURIComponent(p.slug || p.id)}&lang=${LANG}`;
+        const fallbackImg = DEFAULT_MEDIA.gallery[idx % DEFAULT_MEDIA.gallery.length] || DEFAULT_MEDIA.hero;
+        const imgSrc = safeImageSrc(p.image, fallbackImg);
         return `<a href="${postUrl}" class="block bg-gray-50 rounded-3xl overflow-hidden border hover:shadow-xl transition group">
-          ${p.image ? `<div class="h-48 overflow-hidden bg-gray-200"><img src="${esc(p.image)}" alt="${esc(title)}" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" /></div>` : ''}
+          <div class="h-48 overflow-hidden bg-gray-200"><img src="${esc(imgSrc)}" alt="${esc(title)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='${esc(fallbackImg)}';" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" /></div>
           <div class="p-5">
             <span class="text-xs text-gray-400">${esc((p.date || '').slice(0, 10))}</span>
             <h3 class="font-black text-lg text-[#0b8f5b] my-1.5">${esc(title)}</h3>
