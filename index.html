@@ -455,30 +455,47 @@
       updateWhatsAppVisibility();
     }
 
-    function startHeroGallery(images) {
-      const list = Array.isArray(images) && images.length ? images : [SITE_CONFIG.heroGallery[0]];
-      const container = document.getElementById('heroSlidesContainer');
-      const dotsEl = document.getElementById('galleryDots');
-      if (slideInterval) clearInterval(slideInterval);
-      container.innerHTML = list.map((src, i) =>
-        `<img src="${src}" alt="مبادرات المؤسسة" class="hero-bg-slide ${i === 0 ? 'active' : ''}" />`
-      ).join('');
-      slideIndex = 0;
+    // استبدل دالة startHeroGallery في index.html بهذه النسخة:
+function startHeroGallery(images) {
+  const list = Array.isArray(images) && images.length ? images : [SITE_CONFIG.heroGallery[0]];
+  const container = document.getElementById('heroSlidesContainer');
+  const dotsEl = document.getElementById('galleryDots');
+  if (slideInterval) clearInterval(slideInterval);
 
-      const showSlide = (i) => {
-        const slides = container.querySelectorAll('.hero-bg-slide');
-        slideIndex = (i + slides.length) % slides.length;
-        slides.forEach((s, idx) => s.classList.toggle('active', idx === slideIndex));
-        dotsEl.innerHTML = list.map((_, idx) =>
-          `<button type="button" onclick="startHeroGallery.go(${idx})" class="h-2 rounded-full transition-all ${idx === slideIndex ? 'w-7 bg-white' : 'w-2 bg-white/45'}"></button>`
-        ).join('');
-      };
-      startHeroGallery.go = (idx) => { showSlide(idx); };
-      showSlide(0);
-      if (list.length > 1) {
-        slideInterval = setInterval(() => showSlide(slideIndex + 1), 5000);
-      }
+  container.innerHTML = list.map((src, i) =>
+    `<img ${i === 0 ? `src="${src}" fetchpriority="high"` : `data-src="${src}" loading="lazy"`} decoding="async" alt="مبادرات المؤسسة" class="hero-bg-slide ${i === 0 ? 'active' : ''}" />`
+  ).join('');
+  slideIndex = 0;
+
+  const ensureSlideLoaded = (img) => {
+    if (img && img.dataset.src && !img.src) {
+      img.src = img.dataset.src;
+      img.removeAttribute('data-src');
     }
+  };
+
+  const showSlide = (i) => {
+    const slides = container.querySelectorAll('.hero-bg-slide');
+    slideIndex = (i + slides.length) % slides.length;
+    ensureSlideLoaded(slides[slideIndex]);
+    slides.forEach((s, idx) => s.classList.toggle('active', idx === slideIndex));
+    dotsEl.innerHTML = list.map((_, idx) =>
+      `<button type="button" onclick="startHeroGallery.go(${idx})" class="h-2 rounded-full transition-all ${idx === slideIndex ? 'w-7 bg-white' : 'w-2 bg-white/45'}"></button>`
+    ).join('');
+  };
+
+  startHeroGallery.go = (idx) => { showSlide(idx); };
+  showSlide(0);
+
+  // تحميل بقية الصور بهدوء بعد ثانية ونصف
+  setTimeout(() => {
+    container.querySelectorAll('.hero-bg-slide[data-src]').forEach(ensureSlideLoaded);
+  }, 1500);
+
+  if (list.length > 1) {
+    slideInterval = setInterval(() => showSlide(slideIndex + 1), 6000);
+  }
+}
 
     function applySiteMedia(s) {
       if (!s) return;
@@ -552,33 +569,42 @@
       }
     }
 
-    async function loadConfig() {
-      try {
-        const cached = localStorage.getItem('cached_site_config_v1');
-        if (cached && !SITE_CONFIG._hydratedFromCache) {
-          SITE_CONFIG._hydratedFromCache = true;
-          const cData = JSON.parse(cached);
-          if (cData.settings) applySiteMedia(cData.settings);
-          if (Array.isArray(cData.posts)) { SITE_CONFIG.posts = cData.posts; renderPosts(); }
-        }
-        const res = await fetch('/api/config');
-        const data = await res.json();
-        localStorage.setItem('cached_site_config_v1', JSON.stringify({ settings: data.settings, posts: data.posts }));
-        SITE_CONFIG.isYemenIP = data.isYemen === true;
-        SITE_CONFIG.whatsapp = data.settings.whatsapp || '966543373564';
-        SITE_CONFIG.posts = data.posts || [];
-        SITE_CONFIG.broadcasts = data.broadcasts || [];
-        document.getElementById('footerPhone').textContent = data.settings.phone || '+966-11-211-0000';
-        const kw = LANG === 'en' ? data.settings.keywordsEn : data.settings.keywordsAr;
-        const desc = LANG === 'en' ? data.settings.descriptionEn : data.settings.descriptionAr;
-        if (kw) document.getElementById('metaKeywords').setAttribute('content', kw);
-        if (desc) document.getElementById('metaDesc').setAttribute('content', desc);
-        applySiteMedia(data.settings);
-        updateWhatsAppVisibility();
-        applyLangUI();
-        checkIncomingBroadcasts(SITE_CONFIG.broadcasts);
-      } catch (e) { console.error(e); }
+   async function loadConfig() {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), 6000);
+  try {
+    const cached = localStorage.getItem('cached_site_config_v1');
+    if (cached && !SITE_CONFIG._hydratedFromCache) {
+      SITE_CONFIG._hydratedFromCache = true;
+      const cData = JSON.parse(cached);
+      if (cData.settings) applySiteMedia(cData.settings);
+      if (Array.isArray(cData.posts)) {
+        SITE_CONFIG.posts = cData.posts;
+        renderPosts();
+      }
     }
+    const res = await fetch('/api/config', { signal: ctrl.signal });
+    const data = await res.json();
+    localStorage.setItem('cached_site_config_v1', JSON.stringify({ settings: data.settings, posts: data.posts }));
+    SITE_CONFIG.isYemenIP = data.isYemen === true;
+    SITE_CONFIG.whatsapp = data.settings.whatsapp || '966543373564';
+    SITE_CONFIG.posts = data.posts || [];
+    SITE_CONFIG.broadcasts = data.broadcasts || [];
+    document.getElementById('footerPhone').textContent = data.settings.phone || '+966-11-211-0000';
+    const kw = LANG === 'en' ? data.settings.keywordsEn : data.settings.keywordsAr;
+    const desc = LANG === 'en' ? data.settings.descriptionEn : data.settings.descriptionAr;
+    if (kw) document.getElementById('metaKeywords').setAttribute('content', kw);
+    if (desc) document.getElementById('metaDesc').setAttribute('content', desc);
+    applySiteMedia(data.settings);
+    updateWhatsAppVisibility();
+    applyLangUI();
+    checkIncomingBroadcasts(SITE_CONFIG.broadcasts);
+  } catch (e) {
+    if (e && e.name !== 'AbortError') console.error(e);
+  } finally {
+    clearTimeout(t);
+  }
+}
 
     function switchMainTab(tab) {
       document.getElementById('applySection').style.display = tab === 'apply' ? 'block' : 'none';
