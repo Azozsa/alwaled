@@ -22,11 +22,10 @@
       <button onclick="loadAll()" class="px-4 py-2 bg-gray-100 rounded-xl font-bold text-sm">🔄 تحديث</button>
     </div>
 
-    <!-- أداة استخراج واستيراد المنشورات من XML أو posts.json -->
     <div class="bg-white p-6 rounded-2xl shadow space-y-3 border-r-4 border-[#0b8f5b]">
       <h2 class="font-black text-lg border-b pb-2">📥 أداة استخراج واستيراد المنشورات (XML / posts.json)</h2>
       <p class="text-xs text-slate-600">
-        اختر ملف تصدير بلوجر (<code>.xml</code>) أو ملف <code>posts.json</code> لاستخراج المنشورات الحية وحفظها في KV مع الحفاظ على مسارات الروابط الأصلية.
+        اختر ملف تصدير بلوجر (<code>.xml</code>) أو ملف <code>posts.json</code> لاستخراج المنشورات وحفظها في KV مع الحفاظ على الروابط والصور.
       </p>
       <div class="flex flex-wrap items-center gap-3">
         <input id="importFile" type="file" accept=".xml,.json,application/json,text/xml" class="p-2 border rounded-xl text-sm bg-slate-50" />
@@ -40,7 +39,6 @@
       <div id="importStatus" class="text-xs font-bold text-[#0b8f5b]"></div>
     </div>
 
-    <!-- نشر منشور جديد -->
     <div class="bg-white p-6 rounded-2xl shadow space-y-3">
       <h2 class="font-black text-lg border-b pb-2">📰 نشر منشور جديد</h2>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -63,7 +61,6 @@
       <div id="postsList" class="pt-3 space-y-2"></div>
     </div>
 
-    <!-- الإعدادات والصور العامة (الشعار، الأيقونة، الهيرو، البطاقات) و SEO -->
     <div class="bg-white p-6 rounded-2xl shadow space-y-3">
       <h2 class="font-black text-lg border-b pb-2">⚙️ الإعدادات وصور الموقع (الشعار، الأيقونة، الهيرو، البطاقات) و SEO</h2>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -83,7 +80,6 @@
       <button onclick="saveSettings()" class="px-6 py-2.5 bg-[#0b8f5b] text-white font-bold rounded-xl">حفظ الإعدادات</button>
     </div>
 
-    <!-- الطلبات والدردشة -->
     <div class="bg-white p-6 rounded-2xl shadow">
       <h2 class="font-black text-lg border-b pb-2 mb-3">📝 الطلبات الواردة</h2>
       <div id="appsList" class="space-y-3"></div>
@@ -123,7 +119,8 @@
         };
         const type = getTagVal('type').toUpperCase();
         const status = getTagVal('status').toUpperCase();
-        if (type !== 'POST' || status !== 'LIVE') continue;
+        if (type && type !== 'POST') continue;
+        if (status && status !== 'LIVE') continue;
 
         const titleAr = getTagVal('title');
         const rawContent = getTagVal('content');
@@ -145,7 +142,7 @@
         }
         if (!rawPath) rawPath = '/post-' + (out.length + 1) + '.html';
         if (!rawPath.startsWith('/')) rawPath = '/' + rawPath;
-        const slug = rawPath.replace(/^\/+/, '').replace(/\.html$/i, '').replace(/\//g, '-');
+        const slug = rawPath.replace(/^\/+/, '').replace(/\.html$/i, '').replace(/\//g, '-') || ('post-' + (out.length + 1));
         const imgMatch = cleanContent.match(/<img[^>]+src=["']([^"']+)["']/i);
         const date = (getTagVal('published') || new Date().toISOString()).slice(0, 10);
         const idRaw = (getTagVal('id').split('-').pop()) || String(Date.now() + out.length);
@@ -234,17 +231,21 @@
       document.getElementById('setDescAr').value = s.descriptionAr || '';
       document.getElementById('setDescEn').value = s.descriptionEn || '';
 
-      document.getElementById('postsList').innerHTML = latestPostsCache.map(p => `
+      document.getElementById('postsList').innerHTML = latestPostsCache.map(p => {
+        const title = p.titleAr || p.titleEn || (p.ar && p.ar.title) || (p.en && p.en.title) || p.slug;
+        const previewHref = '/post.html?slug=' + encodeURIComponent(p.slug || p.id);
+        return `
         <div class="p-3 border rounded-xl flex justify-between items-center text-sm gap-2">
           <div>
-            <b>${p.titleAr || p.titleEn}</b>
-            <span class="text-xs text-gray-500 block sm:inline">(${p.path || ('/post.html?slug=' + p.slug)})</span>
+            <b>${title}</b>
+            <span class="text-xs text-gray-500 block sm:inline">(${p.path || previewHref})</span>
           </div>
           <div class="flex items-center gap-3">
-            <a href="${p.path || ('/post.html?slug=' + encodeURIComponent(p.slug))}" target="_blank" class="text-[#0b8f5b] font-bold text-xs">معاينة</a>
+            <a href="${previewHref}" target="_blank" class="text-[#0b8f5b] font-bold text-xs">معاينة</a>
             <button onclick="delPost('${p.id}')" class="text-red-600 font-bold">حذف</button>
           </div>
-        </div>`).join('');
+        </div>`;
+      }).join('');
 
       document.getElementById('appsList').innerHTML = (d.applications || []).map(a => `
         <div class="p-4 border rounded-xl bg-gray-50 flex flex-wrap justify-between gap-2 text-sm">
@@ -308,7 +309,7 @@
     async function replyChat(sid) {
       const text = document.getElementById('rep_'+sid).value.trim();
       if (!text) return;
-      await fetch('/api/chat', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ sid, sender:'admin', text }) });
+      await fetch('/api/admin/chat', { method:'POST', headers:hdr(), body:JSON.stringify({ sid, text }) });
       loadAll();
     }
   </script>
