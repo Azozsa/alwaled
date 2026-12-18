@@ -94,8 +94,12 @@
         <div><label class="text-xs font-bold">رقم الهاتف</label><input id="setPhone" class="w-full p-2 border rounded-xl" /></div>
         <div><label class="text-xs font-bold">رابط شعار الموقع (Logo URL)</label><input id="setLogo" class="w-full p-2 border rounded-xl" /></div>
         <div><label class="text-xs font-bold">رابط أيقونة الموقع (Favicon URL)</label><input id="setFavicon" class="w-full p-2 border rounded-xl" /></div>
-        <div><label class="text-xs font-bold">رابط صورة القسم الافتتاحي (Hero Image)</label><input id="setHeroImg" class="w-full p-2 border rounded-xl" /></div>
+        <div><label class="text-xs font-bold">رابط صورة القسم الافتتاحي الرئيسية (Hero Image)</label><input id="setHeroImg" class="w-full p-2 border rounded-xl" /></div>
         <div><label class="text-xs font-bold">صورة البطاقة الأولى (أعمالنا 1)</label><input id="setWorkImg1" class="w-full p-2 border rounded-xl" /></div>
+        <div class="md:col-span-2">
+          <label class="text-xs font-bold">صور القسم الافتتاحي المتحركة (ضع رابط صورة في كل سطر لتتحرك وتتقلب خلف النص والأزرار)</label>
+          <textarea id="setHeroGallery" rows="3" class="w-full p-2 border rounded-xl" placeholder="https://... صورة 1&#10;https://... صورة 2&#10;https://... صورة 3"></textarea>
+        </div>
         <div><label class="text-xs font-bold">صورة البطاقة الثانية (أعمالنا 2)</label><input id="setWorkImg2" class="w-full p-2 border rounded-xl" /></div>
         <div><label class="text-xs font-bold">صورة البطاقة الثالثة (أعمالنا 3)</label><input id="setWorkImg3" class="w-full p-2 border rounded-xl" /></div>
         <div><label class="text-xs font-bold">الكلمات المفتاحية (عربي)</label><textarea id="setKwAr" rows="2" class="w-full p-2 border rounded-xl"></textarea></div>
@@ -346,6 +350,8 @@
       document.getElementById('setLogo').value = s.logoUrl || '';
       document.getElementById('setFavicon').value = s.faviconUrl || '';
       document.getElementById('setHeroImg').value = s.heroImg || '';
+      const gallery = Array.isArray(s.heroGallery) && s.heroGallery.length ? s.heroGallery : (s.heroImg ? [s.heroImg] : []);
+      document.getElementById('setHeroGallery').value = gallery.join('\n');
       document.getElementById('setWorkImg1').value = s.workImg1 || '';
       document.getElementById('setWorkImg2').value = s.workImg2 || '';
       document.getElementById('setWorkImg3').value = s.workImg3 || '';
@@ -468,6 +474,9 @@
     }
 
     async function saveSettings() {
+      const gallery = document.getElementById('setHeroGallery').value.split('\n').map(x => x.trim()).filter(Boolean);
+      const primaryHero = document.getElementById('setHeroImg').value.trim() || gallery[0] || '';
+      const mergedGallery = gallery.length ? gallery : (primaryHero ? [primaryHero] : []);
       await fetch('/api/admin/settings', {
         method: 'POST',
         headers: hdr(),
@@ -478,7 +487,8 @@
           phone: document.getElementById('setPhone').value.trim(),
           logoUrl: document.getElementById('setLogo').value.trim(),
           faviconUrl: document.getElementById('setFavicon').value.trim(),
-          heroImg: document.getElementById('setHeroImg').value.trim(),
+          heroImg: primaryHero,
+          heroGallery: mergedGallery,
           workImg1: document.getElementById('setWorkImg1').value.trim(),
           workImg2: document.getElementById('setWorkImg2').value.trim(),
           workImg3: document.getElementById('setWorkImg3').value.trim(),
@@ -489,6 +499,7 @@
         })
       });
       alert('تم حفظ الإعدادات والصور بنجاح');
+      loadAll();
     }
 
     async function updApp(id, silent = false) {
