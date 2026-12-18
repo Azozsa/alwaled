@@ -31,10 +31,8 @@
     .fab-wrap { position: fixed; bottom: 20px; left: 20px; z-index: 9999; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
     .fab-main { width: 58px; height: 58px; border-radius: 50%; background: var(--g); color: #fff; font-size: 24px; border: 0; box-shadow: 0 10px 26px rgba(11,143,91,.35); cursor: pointer; display: flex; align-items: center; justify-content: center; transition: transform .2s; }
     .fab-main:hover { transform: scale(1.06); }
-    .chat-menu { display: none; flex-direction: column; gap: 8px; background: #fff; padding: 10px; border-radius: 18px; box-shadow: 0 14px 35px rgba(0,0,0,.18); border: 1px solid #dcebe3; min-width: 195px; }
+    .chat-menu { display: none; flex-direction: column; gap: 8px; background: #fff; padding: 10px; border-radius: 18px; box-shadow: 0 14px 35px rgba(0,0,0,.18); border: 1px solid #dcebe3; min-width: 205px; }
     .chat-menu.open { display: flex; }
-    .chat-box { position: fixed; bottom: 92px; left: 20px; width: 325px; max-width: calc(100vw - 40px); height: 420px; background: #fff; border-radius: 20px; box-shadow: 0 18px 45px rgba(0,0,0,.22); z-index: 10000; display: none; flex-direction: column; overflow: hidden; border: 1px solid #dcebe3; }
-    .chat-box.open { display: flex; }
   </style>
 </head>
 <body>
@@ -218,26 +216,14 @@
 
   <div class="fab-wrap">
     <div id="chatMenu" class="chat-menu">
-      <button type="button" onclick="openLiveChat()" class="w-full py-2.5 px-3 rounded-xl bg-[#0b8f5b] text-white font-bold text-xs flex items-center justify-center gap-2">
-        <span>💬</span> <span data-i18n="liveChatOpt">دردشة حية</span>
-      </button>
+      <a id="openChatPageLink" href="/chat.html" target="_blank" class="w-full py-2.5 px-3 rounded-xl bg-[#0b8f5b] text-white font-bold text-xs flex items-center justify-center gap-2">
+        <span>💬</span> <span data-i18n="liveChatOpt">صفحة المراسلة والإشعارات</span>
+      </a>
       <a id="menuWaBtn" href="https://wa.me/966543373564" target="_blank" class="wa-target w-full py-2.5 px-3 rounded-xl bg-[#25D366] text-[#073b21] font-black text-xs flex items-center justify-center gap-2">
         <span>📱</span> <span data-i18n="waChatOpt">دردشة عبر واتساب</span>
       </a>
     </div>
-    <button type="button" onclick="toggleChatMenu()" class="fab-main" title="الدردشة">💬</button>
-  </div>
-
-  <div id="chatBox" class="chat-box">
-    <div class="bg-[#0b8f5b] text-white p-3.5 flex justify-between items-center font-bold text-sm">
-      <span data-i18n="liveChatTitle">الدردشة الحية مع الإدارة</span>
-      <button onclick="openLiveChat(false)" class="text-white text-xl leading-none">&times;</button>
-    </div>
-    <div id="chatMessages" class="flex-1 p-3 overflow-y-auto bg-gray-50 space-y-2 text-sm"></div>
-    <form onsubmit="sendChat(event)" class="p-2 border-t flex gap-2">
-      <input id="chatInput" class="flex-1 p-2 border rounded-xl text-sm" placeholder="اكتب رسالتك..." required />
-      <button class="px-4 py-2 bg-[#0b8f5b] text-white rounded-xl font-bold text-sm">إرسال</button>
-    </form>
+    <button type="button" onclick="toggleChatMenu()" class="fab-main" title="المراسلة والإشعارات">💬</button>
   </div>
 
   <script>
@@ -246,6 +232,7 @@
     let SITE_CONFIG = { isYemenIP: false, isYemenForm: false, whatsapp: '966543373564', posts: [] };
     const CHAT_SID = localStorage.getItem('chat_sid') || ('v_' + Math.random().toString(36).slice(2, 10));
     localStorage.setItem('chat_sid', CHAT_SID);
+    document.getElementById('openChatPageLink').href = `/chat.html?sid=${encodeURIComponent(CHAT_SID)}&lang=${LANG}`;
 
     const I18N = {
       ar: {
@@ -260,7 +247,7 @@
         lblPhone: 'رقم الواتساب *', lblEmail: 'البريد الإلكتروني *', lblIban: 'رقم الآيبان (IBAN)',
         lblBank: 'اسم البنك', lblDetails: 'تفاصيل الحالة / الطلب *', btnSubmit: 'إرسال البيانات والتسجيل في النظام',
         lblSearch: 'أدخل رقم الطلب أو رقم الهوية:', btnSearch: 'بحث', postsHeading: 'المنشورات والأخبار',
-        liveChatOpt: 'دردشة حية', waChatOpt: 'دردشة عبر واتساب', liveChatTitle: 'الدردشة الحية مع الإدارة', readMore: 'فتح المنشور'
+        liveChatOpt: 'صفحة المراسلة والإشعارات', waChatOpt: 'دردشة عبر واتساب', readMore: 'فتح المنشور'
       },
       en: {
         navHome: 'Home', navWorks: 'Initiatives', navApply: 'Apply', navPosts: 'Posts',
@@ -274,13 +261,14 @@
         lblPhone: 'WhatsApp Number *', lblEmail: 'Email Address *', lblIban: 'IBAN Number',
         lblBank: 'Bank Name', lblDetails: 'Request Details *', btnSubmit: 'Submit & Register',
         lblSearch: 'Enter Request ID or National ID:', btnSearch: 'Search', postsHeading: 'News & Posts',
-        liveChatOpt: 'Live Chat', waChatOpt: 'WhatsApp Chat', liveChatTitle: 'Live Chat with Support', readMore: 'Open Post'
+        liveChatOpt: 'Messaging & Notifications', waChatOpt: 'WhatsApp Chat', readMore: 'Open Post'
       }
     };
 
     function applyLangUI() {
       document.documentElement.lang = LANG;
       document.documentElement.dir = LANG === 'en' ? 'ltr' : 'rtl';
+      document.getElementById('openChatPageLink').href = `/chat.html?sid=${encodeURIComponent(CHAT_SID)}&lang=${LANG}`;
       document.querySelectorAll('[data-i18n]').forEach(el => {
         const k = el.getAttribute('data-i18n');
         if (I18N[LANG][k]) el.textContent = I18N[LANG][k];
@@ -394,6 +382,12 @@
       }
     });
 
+    function formatDecisionLabel(status) {
+      if (status === 'مقبول') return { label: 'تم القبول', cls: 'bg-emerald-100 text-emerald-800 border-emerald-300' };
+      if (status === 'مرفوض') return { label: 'تم الرفض', cls: 'bg-red-100 text-red-800 border-red-300' };
+      return { label: status || 'قيد الانتظار', cls: 'bg-amber-100 text-amber-800 border-amber-300' };
+    }
+
     async function searchClient() {
       const q = document.getElementById('searchNationalId').value.trim();
       const box = document.getElementById('searchResults');
@@ -403,14 +397,31 @@
       const data = await res.json();
       if (!data.items || !data.items.length) { box.innerHTML = '<p class="text-center text-red-600 font-bold">لم يتم العثور على طلب.</p>'; return; }
       box.innerHTML = data.items.map(it => {
+        const dec = formatDecisionLabel(it.status);
         const isYem = data.isYemen || isYemenBlocked() || it.nationality === 'اليمن' || String(it.whatsapp || '').replace(/\D/g, '').startsWith('967');
-        const waBtn = isYem ? '' : `<a href="https://wa.me/${SITE_CONFIG.whatsapp}?text=${encodeURIComponent('متابعة طلب: ' + it.id)}" target="_blank" class="mt-3 block text-center py-2.5 rounded-xl bg-[#25D366] text-[#073b21] font-black">واتساب</a>`;
-        return `<div class="p-4 border rounded-2xl bg-green-50/50 space-y-1 text-sm">
-          <div class="flex justify-between font-black"><span>${it.id}</span><span class="px-3 py-0.5 rounded-full bg-[#c7a45a] text-xs">${it.status}</span></div>
-          <div><b>الاسم:</b> ${it.fullName}</div>
-          <div><b>النوع:</b> ${it.requestType}</div>
-          <div><b>المبلغ المعتمد:</b> ${it.approvedAmount || 0} | <b>الرسوم:</b> ${it.feesAmount || 0}</div>
-          ${waBtn}
+        const waBtn = isYem ? '' : `<a href="https://wa.me/${SITE_CONFIG.whatsapp}?text=${encodeURIComponent('متابعة طلب: ' + it.id)}" target="_blank" class="px-4 py-2 rounded-xl bg-[#25D366] text-[#073b21] font-black text-xs">واتساب</a>`;
+        const chatRoomHref = `/chat.html?sid=${encodeURIComponent(it.id)}&lang=${LANG}`;
+        return `<div class="p-4 border rounded-2xl bg-green-50/50 space-y-3 text-sm">
+          <div class="flex justify-between items-center font-black gap-2">
+            <span dir="ltr">${it.id}</span>
+            <span class="px-3 py-1 rounded-full border text-xs ${dec.cls}">${dec.label}</span>
+          </div>
+          <div><b>الاسم:</b> ${it.fullName} | <b>النوع:</b> ${it.requestType}</div>
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <div class="p-3 rounded-xl bg-white border text-center">
+              <div class="text-[11px] text-gray-500 font-bold">المبلغ المعتمد</div>
+              <div class="text-base font-black text-[#0b8f5b] mt-0.5">${it.approvedAmount ?? 0}</div>
+            </div>
+            <div class="p-3 rounded-xl bg-white border text-center">
+              <div class="text-[11px] text-gray-500 font-bold">كم عليك رسوم</div>
+              <div class="text-base font-black text-slate-800 mt-0.5">${it.feesAmount ?? 0}</div>
+            </div>
+          </div>
+          ${it.adminNote ? `<div class="p-2.5 rounded-xl bg-white border text-xs text-gray-700"><b>ملاحظات الإدارة:</b> ${it.adminNote}</div>` : ''}
+          <div class="flex flex-wrap gap-2 pt-1">
+            <a href="${chatRoomHref}" target="_blank" class="px-4 py-2 rounded-xl bg-[#0b8f5b] text-white font-black text-xs">💬 فتح صفحة المراسلة والإشعارات</a>
+            ${waBtn}
+          </div>
         </div>`;
       }).join('');
     }
@@ -450,32 +461,6 @@
     }
 
     function toggleChatMenu() { document.getElementById('chatMenu').classList.toggle('open'); }
-    function openLiveChat(show = true) {
-      document.getElementById('chatMenu').classList.remove('open');
-      const box = document.getElementById('chatBox');
-      box.classList.toggle('open', show);
-      if (show) loadChat();
-    }
-    async function loadChat() {
-      const res = await fetch('/api/chat?sid=' + CHAT_SID);
-      const data = await res.json();
-      const box = document.getElementById('chatMessages');
-      box.innerHTML = (data.messages || []).map(m => `<div class="p-2.5 rounded-xl ${m.sender === 'admin' ? 'bg-green-100' : 'bg-white border'}">
-        <div class="text-[10px] font-bold text-gray-500">${m.sender === 'admin' ? 'الإدارة' : 'أنت'}</div>
-        <div>${m.text}</div>
-      </div>`).join('');
-      box.scrollTop = box.scrollHeight;
-    }
-    async function sendChat(e) {
-      e.preventDefault();
-      const inp = document.getElementById('chatInput');
-      const text = inp.value.trim();
-      if (!text) return;
-      inp.value = '';
-      await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sid: CHAT_SID, text }) });
-      loadChat();
-    }
-    setInterval(() => { if (document.getElementById('chatBox').classList.contains('open')) loadChat(); }, 4000);
     loadConfig();
   </script>
 </body>
