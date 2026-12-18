@@ -497,32 +497,44 @@ function startHeroGallery(images) {
   }
 }
 
-    function applySiteMedia(s) {
-      if (!s) return;
-      if (s.orgNameAr) {
-        SITE_CONFIG.orgNameAr = s.orgNameAr;
-        document.getElementById('headerOrgName').textContent = s.orgNameAr;
-        document.getElementById('drawerOrgTitle').textContent = s.orgNameAr;
-        document.getElementById('notifCardOrg').textContent = s.orgNameAr;
-      }
-      if (s.logoUrl) {
-        SITE_CONFIG.logoUrl = s.logoUrl;
-        document.getElementById('siteLogoImg').src = s.logoUrl;
-        document.getElementById('drawerLogoImg').src = s.logoUrl;
-        document.getElementById('notifCardLogo').src = s.logoUrl;
-      }
-      if (s.faviconUrl) document.getElementById('siteFavicon').href = s.faviconUrl;
-      const gallery = Array.isArray(s.heroGallery) && s.heroGallery.length
-        ? s.heroGallery
-        : (s.heroImg ? [s.heroImg] : SITE_CONFIG.heroGallery);
-      if (JSON.stringify(gallery) !== JSON.stringify(SITE_CONFIG.heroGallery)) {
-        SITE_CONFIG.heroGallery = gallery;
-        startHeroGallery(gallery);
-      }
-      if (s.workImg1) document.getElementById('workImg1').src = s.workImg1;
-      if (s.workImg2) document.getElementById('workImg2').src = s.workImg2;
-      if (s.workImg3) document.getElementById('workImg3').src = s.workImg3;
-    }
+function applySiteMedia(s, ver = '') {
+  if (!s) return;
+  if (s.orgNameAr) {
+    SITE_CONFIG.orgNameAr = s.orgNameAr;
+    document.getElementById('headerOrgName').textContent = s.orgNameAr;
+    document.getElementById('drawerOrgTitle').textContent = s.orgNameAr;
+    document.getElementById('notifCardOrg').textContent = s.orgNameAr;
+  }
+  const setImgSafe = (id, rawSrc, fallbackSrc) => {
+    const el = document.getElementById(id);
+    if (!el || !rawSrc) return;
+    el.decoding = 'async';
+    el.onerror = () => {
+      el.onerror = null;
+      if (fallbackSrc) el.src = fallbackSrc;
+    };
+    el.src = withCacheBust(rawSrc, ver);
+  };
+  if (s.logoUrl) {
+    SITE_CONFIG.logoUrl = s.logoUrl;
+    const logoBust = withCacheBust(s.logoUrl, ver);
+    setImgSafe('siteLogoImg', s.logoUrl, s.logoUrl);
+    setImgSafe('drawerLogoImg', s.logoUrl, s.logoUrl);
+    setImgSafe('notifCardLogo', s.logoUrl, s.logoUrl);
+    document.getElementById('siteLogoImg').src = logoBust;
+  }
+  if (s.faviconUrl) document.getElementById('siteFavicon').href = withCacheBust(s.faviconUrl, ver);
+  const gallery = Array.isArray(s.heroGallery) && s.heroGallery.length
+    ? s.heroGallery
+    : (s.heroImg ? [s.heroImg] : SITE_CONFIG.heroGallery);
+  if (JSON.stringify(gallery) !== JSON.stringify(SITE_CONFIG.heroGallery)) {
+    SITE_CONFIG.heroGallery = gallery;
+    startHeroGallery(gallery.map(u => withCacheBust(u, ver)));
+  }
+  setImgSafe('workImg1', s.workImg1, s.workImg1);
+  setImgSafe('workImg2', s.workImg2, s.workImg2);
+  setImgSafe('workImg3', s.workImg3, s.workImg3);
+}
 
     function checkIncomingBroadcasts(broadcasts) {
       if (!Array.isArray(broadcasts) || !broadcasts.length) return;
