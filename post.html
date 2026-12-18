@@ -24,6 +24,7 @@
     const slug = params.get('slug') || '';
     let lang = params.get('lang') === 'en' ? 'en' : 'ar';
     let currentPost = null;
+    const FALLBACK_POST_IMG = '/assets/media/setheroimg-mxshldol.webp';
 
     function esc(str = '') {
       return String(str)
@@ -89,10 +90,9 @@
         ? `<div class="flex flex-wrap gap-1.5 pt-2">${kw.split(',').map(t => t.trim()).filter(Boolean).map(t => `<span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-bold">#${esc(t)}</span>`).join('')}</div>`
         : '';
 
-      const safeImg = safeExternalUrl(currentPost.image) || (String(currentPost.image || '').startsWith('/assets/') ? currentPost.image : '');
-      const imgBlock = safeImg
-        ? `<img src="${esc(safeImg)}" alt="${esc(title)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/assets/media/setheroimg-mxshldol.webp';" class="w-full max-h-[460px] object-cover rounded-2xl my-4 shadow" />`
-        : '';
+      const rawImg = String(currentPost.image || '').trim();
+      const safeImg = rawImg.startsWith('/assets/') ? rawImg : (safeExternalUrl(rawImg) || FALLBACK_POST_IMG);
+      const imgBlock = `<img src="${esc(safeImg)}" alt="${esc(title)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='${esc(FALLBACK_POST_IMG)}';" class="w-full max-h-[460px] object-cover rounded-2xl my-4 shadow" />`;
 
       document.getElementById('postContent').innerHTML = `
         <span class="text-xs text-gray-400">${esc((currentPost.date || '').slice(0, 10))}</span>
