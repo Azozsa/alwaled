@@ -9,7 +9,7 @@
   <style>
     body { font-family: 'Cairo', sans-serif; background: #dadbd3; margin: 0; }
     .wa-app { max-width: 1120px; margin: 0 auto; height: 100dvh; display: flex; background: #f8fafc; box-shadow: 0 12px 45px rgba(0,0,0,.15); overflow: hidden; }
-    .sidebar { width: 340px; max-width: 100%; background: #ffffff; border-left: 1px solid #e2e8f0; display: flex; flex-direction: column; }
+    .sidebar { width: 350px; max-width: 100%; background: #ffffff; border-left: 1px solid #e2e8f0; display: flex; flex-direction: column; }
     .chat-pane { flex: 1; display: flex; flex-direction: column; min-width: 0; }
     .messages-area { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; background-color: #efeae2; }
     .bubble-admin { align-self: flex-start; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px 16px 16px 4px; max-width: 82%; padding: 10px 14px; }
@@ -28,7 +28,7 @@
         <button id="closeSidebarMobile" onclick="toggleMobileSidebar(false)" class="md:hidden text-xs bg-white/15 px-2.5 py-1 rounded-lg">إغلاق</button>
       </div>
       <div class="p-2.5 border-b bg-slate-50">
-        <input id="convSearch" oninput="renderConversationList()" type="text" class="w-full p-2 border rounded-xl text-xs bg-white" placeholder="ابحث باسم العميل أو رقم الطلب..." />
+        <input id="convSearch" oninput="renderConversationList()" type="text" class="w-full p-2 border rounded-xl text-xs bg-white" placeholder="ابحث بالاسم أو الجنسية أو رقم الطلب..." />
       </div>
       <div id="convList" class="flex-1 overflow-y-auto divide-y"></div>
     </aside>
@@ -40,8 +40,8 @@
           <a id="homeReturnLink" href="/index.html?fromChat=1" class="px-2.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-bold whitespace-nowrap">→ الرئيسية</a>
           <img id="chatOrgLogo" src="https://blogger.googleusercontent.com/img/a/AVvXsEgq3oR0PP04e7mdqe9gJXhPbNaMr8McinjJh35Dg7Sn-rpttJIZMWzr0czfd692jMHvfQqtnh1i9TaIEfZLlb4vu7pE7dgWdUm7pQaBebbhn_2UnO8O88UQ-D70_0hBJJJHMb7agIBGnajVFFPrXaYkWXoLbHJpB3s65Ml8GjnIUa05VmsBRZ5s4UoF0z-E=rw" alt="شعار المؤسسة" class="w-9 h-9 rounded-full object-contain bg-white p-1 flex-shrink-0" />
           <div class="min-w-0">
-            <div class="font-black text-xs sm:text-sm truncate" id="roomTitle">المراسلة المباشرة</div>
-            <div class="text-[10px] text-green-100 truncate" id="roomSubtitle">مؤسسة الوليد للإنسانية • إشعارات فورية</div>
+            <div class="font-black text-xs sm:text-sm truncate" id="roomTitle">مؤسسة الوليد للإنسانية</div>
+            <div class="text-[10px] text-green-100 truncate" id="roomSubtitle">متصل • إشعارات فورية</div>
           </div>
         </div>
         <button id="notifBtn" onclick="enableNotifications()" class="px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-black text-xs whitespace-nowrap">🔔 ربط الإشعارات</button>
@@ -60,8 +60,8 @@
       </div>
 
       <footer class="bg-white border-t p-2.5 sm:p-3 flex items-center gap-2">
-        <input id="mediaInput" type="file" accept="image/*,video/*,audio/*" onchange="handleFileSelect(event)" class="hidden" />
-        <button id="attachBtn" type="button" onclick="document.getElementById('mediaInput').click()" title="رفع صورة أو فيديو" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">📎</button>
+        <input id="mediaInput" type="file" accept="image/*,video/*,audio/*,.pdf,.doc,.docx" onchange="handleFileSelect(event)" class="hidden" />
+        <button id="attachBtn" type="button" onclick="document.getElementById('mediaInput').click()" title="إرسال صورة أو ملف" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">📎</button>
         <button id="recBtn" type="button" onclick="toggleAudioRecord()" title="تسجيل صوت" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">🎤</button>
         <span id="recTimer" class="text-xs font-black text-red-600 hidden">00:00</span>
         <input id="msgInput" type="text" onkeydown="if(event.key==='Enter') sendMessage()" class="flex-1 p-2.5 border rounded-xl text-sm bg-slate-50 focus:bg-white focus:outline-none focus:border-[#0b8f5b]" placeholder="اكتب رسالتك هنا..." />
@@ -78,15 +78,11 @@
 
     let orgName = 'مؤسسة الوليد للإنسانية';
     let orgLogo = 'https://blogger.googleusercontent.com/img/a/AVvXsEgq3oR0PP04e7mdqe9gJXhPbNaMr8McinjJh35Dg7Sn-rpttJIZMWzr0czfd692jMHvfQqtnh1i9TaIEfZLlb4vu7pE7dgWdUm7pQaBebbhn_2UnO8O88UQ-D70_0hBJJJHMb7agIBGnajVFFPrXaYkWXoLbHJpB3s65Ml8GjnIUa05VmsBRZ5s4UoF0z-E=rw';
+    let currentVisitorCountryAr = '';
 
     let sid = qs.get('sid') || localStorage.getItem('user_req_id') || localStorage.getItem('chat_sid') || ('v_' + Math.random().toString(36).slice(2, 10));
     if (!isAdmin && !qs.get('sid') && !localStorage.getItem('user_req_id')) {
       localStorage.setItem('chat_sid', sid);
-    }
-
-    if (!isAdmin) {
-      document.getElementById('attachBtn').style.display = 'none';
-      document.getElementById('recBtn').style.display = 'none';
     }
 
     let lastSeenCount = 0;
@@ -97,32 +93,50 @@
     let recSeconds = 0;
     let allApps = [];
     let allChats = {};
+    let allChatMeta = {};
 
-    function refreshHeaderTitle() {
-      if (isAdmin) {
-        document.getElementById('roomTitle').textContent = getConvLabel(sid);
-        document.getElementById('roomSubtitle').textContent = `${orgName} • لوحة العملاء والمحادثات`;
+    function syncNotifPermissionUI() {
+      const granted = ('Notification' in window && Notification.permission === 'granted');
+      const banner = document.getElementById('notifBanner');
+      const btn = document.getElementById('notifBtn');
+      if (granted) {
+        banner.style.display = 'none';
+        btn.style.display = 'none';
       } else {
-        document.getElementById('roomTitle').textContent = `${orgName} • ${sid}`;
-        document.getElementById('roomSubtitle').textContent = 'تواصل مباشر مع الإدارة • إشعارات فورية';
+        banner.style.display = 'flex';
+        btn.style.display = 'inline-block';
       }
     }
 
     function getConvLabel(id) {
       const app = allApps.find(a => a.id === id);
-      if (app) return `${app.fullName} • ${id}`;
+      if (app) {
+        const nat = app.nationality ? ` • ${app.nationality}` : '';
+        return `${app.fullName}${nat} (${id})`;
+      }
       const msgs = Array.isArray(allChats[id]) ? allChats[id] : [];
       const uMsg = msgs.find(m => m.sender === 'user' && m.senderName);
-      if (uMsg) return `${uMsg.senderName} • ${id}`;
-      if (String(id).startsWith('v_')) return `زائر (بدون طلب) • ${id}`;
-      return `عميل • ${id}`;
+      const ipCountry = allChatMeta[id]?.countryAr || msgs.find(m => m.countryAr)?.countryAr || 'غير محددة';
+      if (uMsg) return `${uMsg.senderName} • ${ipCountry} (${id})`;
+      return `${ipCountry} (${id})`;
     }
 
     function getConvSubLabel(id) {
       const app = allApps.find(a => a.id === id);
-      if (app) return `طلب: ${app.requestType || ''} • ${app.status || 'قيد الانتظار'}`;
-      if (String(id).startsWith('v_')) return 'محادثة مباشرة (لم يقدم طلباً بعد)';
-      return 'محادثة عميل';
+      if (app) return `مقدم طلب • ${app.requestType || ''} • ${app.status || 'قيد الانتظار'}`;
+      const msgs = Array.isArray(allChats[id]) ? allChats[id] : [];
+      const ipCountry = allChatMeta[id]?.countryAr || msgs.find(m => m.countryAr)?.countryAr || 'غير محددة';
+      return `غير مقدم طلب • جنسية IP: ${ipCountry}`;
+    }
+
+    function refreshHeaderTitle() {
+      if (isAdmin) {
+        document.getElementById('roomTitle').textContent = getConvLabel(sid);
+        document.getElementById('roomSubtitle').textContent = `${orgName} • العملاء والمحادثات`;
+      } else {
+        document.getElementById('roomTitle').textContent = orgName;
+        document.getElementById('roomSubtitle').textContent = 'متصل • إشعارات فورية';
+      }
     }
 
     function renderConversationList() {
@@ -135,7 +149,7 @@
       ]);
       const items = Array.from(idsSet).filter(Boolean).filter(id => {
         if (!q) return true;
-        return getConvLabel(id).toLowerCase().includes(q) || id.toLowerCase().includes(q);
+        return getConvLabel(id).toLowerCase().includes(q) || getConvSubLabel(id).toLowerCase().includes(q) || id.toLowerCase().includes(q);
       });
 
       box.innerHTML = items.map(id => {
@@ -178,8 +192,10 @@
       try {
         const res = await fetch('/api/config');
         const data = await res.json();
+        currentVisitorCountryAr = data.visitorCountryAr || '';
         if (data.settings) {
           orgName = data.settings.orgNameAr || orgName;
+          document.title = orgName;
           if (data.settings.logoUrl) {
             orgLogo = data.settings.logoUrl;
             document.getElementById('chatOrgLogo').src = orgLogo;
@@ -197,6 +213,7 @@
         const d = await res.json();
         allApps = Array.isArray(d.applications) ? d.applications : [];
         allChats = d.chats && typeof d.chats === 'object' ? d.chats : {};
+        allChatMeta = d.chatMeta && typeof d.chatMeta === 'object' ? d.chatMeta : {};
         renderConversationList();
         refreshHeaderTitle();
       } catch (_) {}
@@ -218,33 +235,31 @@
     }
 
     async function enableNotifications() {
-      if (!('Notification' in window)) {
-        document.getElementById('notifStatusText').textContent = 'التنبيهات الصوتية والداخلية مفعّلة.';
-        return;
-      }
+      if (!('Notification' in window)) return;
       const perm = await Notification.requestPermission();
+      syncNotifPermissionUI();
       if (perm === 'granted') {
-        document.getElementById('notifBanner').classList.add('hidden');
-        document.getElementById('notifBtn').textContent = '✅ الإشعارات مفعلة';
         playAlertTone();
         new Notification(orgName, {
-          body: 'تم ربط إشعارات المؤسسة بنجاح؛ ستصلك إشعارات فورية عند وصول أي رسالة.',
-          icon: orgLogo
+          body: 'تم تفعيل إشعارات المؤسسة بنجاح.',
+          icon: orgLogo,
+          badge: orgLogo
         });
-      } else {
-        document.getElementById('notifStatusText').textContent = 'لم يتم منح إذن إشعارات المتصفح؛ ستصلك التنبيهات داخل الصفحة.';
       }
     }
 
     function triggerNewMessageAlert(msg) {
       playAlertTone();
       if ('Notification' in window && Notification.permission === 'granted') {
-        const preview = msg.text || (msg.mediaType === 'audio' ? 'رسالة صوتية' : (msg.mediaType === 'video' ? 'مقطع فيديو' : 'صورة مرفقة'));
-        const notifTitle = msg.sender === 'admin' ? `${orgName} • رسالة من الإدارة` : `${orgName} • رسالة من العميل`;
-        const n = new Notification(notifTitle, {
+        const preview = msg.text || (msg.mediaType === 'audio' ? 'رسالة صوتية' : (msg.mediaType === 'video' ? 'مقطع فيديو' : (msg.mediaType === 'image' ? 'صورة مرفقة' : 'مرفق جديد')));
+        const notifTitle = msg.sender === 'admin' ? orgName : `${orgName} • رسالة جديدة`;
+        const opts = {
           body: preview,
-          icon: orgLogo
-        });
+          icon: orgLogo,
+          badge: orgLogo
+        };
+        if (msg.mediaType === 'image' && msg.mediaData) opts.image = msg.mediaData;
+        const n = new Notification(notifTitle, opts);
         n.onclick = () => {
           window.focus();
           window.location.href = `/chat.html?sid=${encodeURIComponent(sid)}${isAdmin ? '&role=admin' : ''}`;
@@ -260,7 +275,6 @@
     }
 
     function handleFileSelect(ev) {
-      if (!isAdmin) return;
       const file = ev.target.files && ev.target.files[0];
       if (!file) return;
       if (file.size > 4 * 1024 * 1024) {
@@ -282,7 +296,6 @@
     }
 
     async function toggleAudioRecord() {
-      if (!isAdmin) return;
       const recBtn = document.getElementById('recBtn');
       const recTimer = document.getElementById('recTimer');
       if (mediaRecorder && mediaRecorder.state === 'recording') {
@@ -345,7 +358,7 @@
     function renderMessages(msgs) {
       const area = document.getElementById('messagesArea');
       if (!msgs.length) {
-        area.innerHTML = `<div class="text-center text-xs text-slate-600 my-auto bg-white/90 py-3 px-4 rounded-2xl self-center">${isAdmin ? 'اختر محادثة من القائمة أو ابدأ بالرد الآن.' : 'ابدأ المراسلة المباشرة مع فريق ' + orgName + '.'}</div>`;
+        area.innerHTML = `<div class="text-center text-xs text-slate-600 my-auto bg-white/90 py-3 px-4 rounded-2xl self-center">${isAdmin ? 'اختر محادثة من القائمة أو ابدأ بالرد الآن.' : 'ابدأ المراسلة المباشرة مع ' + orgName + '.'}</div>`;
         return;
       }
       area.innerHTML = msgs.map(m => {
@@ -364,6 +377,7 @@
     async function loadMessages(checkNotify = false) {
       const res = await fetch('/api/chat?sid=' + encodeURIComponent(sid));
       const data = await res.json();
+      if (data.visitorCountryAr && !currentVisitorCountryAr) currentVisitorCountryAr = data.visitorCountryAr;
       const msgs = Array.isArray(data.messages) ? data.messages : [];
       if (checkNotify && msgs.length > lastSeenCount && lastSeenCount > 0) {
         const newest = msgs[msgs.length - 1];
@@ -377,20 +391,21 @@
     async function sendMessage() {
       const inp = document.getElementById('msgInput');
       const text = inp.value.trim();
-      if (!text && (!isAdmin || !pendingMedia)) return;
+      if (!text && !pendingMedia) return;
 
       const payload = {
         sid,
         senderName: isAdmin ? '' : (localStorage.getItem('user_full_name') || ''),
+        countryAr: currentVisitorCountryAr || '',
         text,
-        mediaType: isAdmin && pendingMedia ? pendingMedia.mediaType : '',
-        mediaData: isAdmin && pendingMedia ? pendingMedia.mediaData : '',
-        mediaName: isAdmin && pendingMedia ? pendingMedia.mediaName : '',
-        duration: isAdmin && pendingMedia ? pendingMedia.duration : ''
+        mediaType: pendingMedia ? pendingMedia.mediaType : '',
+        mediaData: pendingMedia ? pendingMedia.mediaData : '',
+        mediaName: pendingMedia ? pendingMedia.mediaName : '',
+        duration: pendingMedia ? pendingMedia.duration : ''
       };
 
       inp.value = '';
-      if (isAdmin) clearAttachment();
+      clearAttachment();
 
       if (isAdmin) {
         await fetch('/api/admin/chat', {
@@ -409,11 +424,7 @@
       if (isAdmin) await loadAdminDirectory();
     }
 
-    if ('Notification' in window && Notification.permission === 'granted') {
-      document.getElementById('notifBanner').classList.add('hidden');
-      document.getElementById('notifBtn').textContent = '✅ الإشعارات مفعلة';
-    }
-
+    syncNotifPermissionUI();
     loadSiteInfo();
     refreshHeaderTitle();
     if (isAdmin) {
@@ -425,6 +436,7 @@
     }
     loadMessages(false);
     setInterval(() => {
+      syncNotifPermissionUI();
       loadMessages(true);
       if (isAdmin) loadAdminDirectory();
     }, 3000);
