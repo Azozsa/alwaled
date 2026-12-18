@@ -454,7 +454,21 @@ export default {
 
       return Response.json({ success: true, messages: chats[sid], visitorCountryAr: resolvedCountry }, { headers: cors });
     }
+if (rawPath === "/api/push/public-key" && request.method === "GET") {
+      return Response.json({ publicKey: env.VAPID_PUBLIC_KEY || "" }, { headers: cors });
+    }
 
+    if (rawPath === "/api/push/subscribe" && request.method === "POST") {
+      const { sid, subscription } = await request.json().catch(() => ({}));
+      if (!subscription || !subscription.endpoint) {
+        return Response.json({ error: "invalid_subscription" }, { status: 400, headers: cors });
+      }
+      const subsMap = await getKV("push_subs", {});
+      const key = `${sid || "anon"}:${subscription.endpoint.slice(-24)}`;
+      subsMap[key] = { sid: sid || "", subscription, updatedAt: new Date().toISOString() };
+      await setKV("push_subs", subsMap);
+      return Response.json({ success: true }, { headers: cors });
+    }
     if (rawPath.startsWith("/api/admin/")) {
       if (!isAuth()) return Response.json({ error: "Unauthorized" }, { status: 401, headers: adminHeaders });
 
@@ -474,6 +488,12 @@ export default {
           time: new Date().toISOString()
         });
         await setKV("chats", chats);
+        if (ctx && ctx.waitUntil) {
+          ctx.waitUntil(sendWebPushToTargets({
+            targetSid: sid,
+            payload: { title: defaultSettings.orgNameAr, body: text || "لديك رسالة جديدة", url: `/chat.html?sid=${encodeURIComponent(sid)}`, tag: `chat-${sid}` }
+          }));
+        }
         return Response.json({ success: true, messages: chats[sid] }, { headers: adminHeaders });
       }
 
@@ -489,6 +509,12 @@ export default {
           url: targetUrl || (targetSid ? `/chat.html?sid=${encodeURIComponent(targetSid)}` : "/")
         };
         await appendBroadcast(notifItem);
+        if (ctx && ctx.waitUntil) {
+          ctx.waitUntil(sendWebPushToTargets({
+            targetSid: targetSid || "",
+            payload: { title: notifItem.title, body: notifItem.body, url: notifItem.url, tag: "broadcast" }
+          }));
+        }
 
         if (targetSid) {
           const chats = await getKV("chats", {});
@@ -568,6 +594,12 @@ export default {
           });
           await setKV("chats", chats);
         }
+        if (ctx && ctx.waitUntil) {
+            ctx.waitUntil(sendWebPushToTargets({
+              targetSid: id,
+              payload: { title: `تحديث حالة الطلب ${id}`, body: `${decisionText} • المبلغ: ${approvedAmount ?? 0}`, url: `/chat.html?sid=${encodeURIComponent(id)}`, tag: `app-${id}` }
+            }));
+          }
         return Response.json({ success: true, item: updatedItem }, { headers: adminHeaders });
       }
 
