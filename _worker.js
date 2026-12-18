@@ -12,7 +12,6 @@ export default {
     };
     if (request.method === "OPTIONS") return new Response(null, { headers: cors });
 
-    // استخدام اسم الربط الجديد ALWALEED_KV
     const kvStore = env.ALWALEED_KV;
 
     const getKV = async (key, fallback) => {
@@ -24,20 +23,59 @@ export default {
       if (kvStore) await kvStore.put(key, JSON.stringify(data));
     };
 
+    const normalizePost = (p, idx = 0) => {
+      const slugRaw = (p.slug || p.id || `post-${idx + 1}`).toString().trim();
+      const slug = slugRaw
+        .toLowerCase()
+        .replace(/\.html$/i, "")
+        .replace(/[^a-z0-9_-]+/g, "-")
+        .replace(/^-+|-+$/g, "") || `post-${idx + 1}`;
+      const pathVal = p.path && String(p.path).startsWith("/") ? String(p.path) : `/${slug}.html`;
+      const arObj = p.ar && typeof p.ar === "object" ? p.ar : {};
+      const enObj = p.en && typeof p.en === "object" ? p.en : {};
+
+      const titleAr = p.titleAr || arObj.title || p.titleEn || enObj.title || "";
+      const titleEn = p.titleEn || enObj.title || p.titleAr || arObj.title || "";
+      const descAr = p.descAr || arObj.metaDescription || arObj.summary || "";
+      const descEn = p.descEn || enObj.metaDescription || enObj.summary || "";
+      const contentAr = p.contentAr || arObj.summary || descAr || p.contentEn || enObj.summary || "";
+      const contentEn = p.contentEn || enObj.summary || descEn || p.contentAr || arObj.summary || "";
+
+      return {
+        id: String(p.id || `post-${idx + 1}`),
+        slug,
+        path: pathVal,
+        linkMode: p.linkMode || "fixed",
+        titleAr,
+        titleEn,
+        descAr,
+        descEn,
+        contentAr,
+        contentEn,
+        image: p.image || "",
+        url: p.url || "",
+        categories: Array.isArray(p.categories) ? p.categories : [],
+        date: p.date || new Date().toISOString().slice(0, 10)
+      };
+    };
+
     const getAllPosts = async () => {
       const kvPosts = await getKV("posts", null);
-      if (Array.isArray(kvPosts) && kvPosts.length > 0) return kvPosts;
+      if (Array.isArray(kvPosts) && kvPosts.length > 0) {
+        return kvPosts.map((p, i) => normalizePost(p, i));
+      }
       if (env.ASSETS) {
         try {
           const assetReq = new Request(new URL("/posts.json", url.origin).toString(), request);
           const res = await env.ASSETS.fetch(assetReq);
           if (res.ok) {
             const jsonPosts = await res.json();
-            if (Array.isArray(jsonPosts)) return jsonPosts;
+            const list = Array.isArray(jsonPosts) ? jsonPosts : (Array.isArray(jsonPosts?.posts) ? jsonPosts.posts : []);
+            if (list.length > 0) return list.map((p, i) => normalizePost(p, i));
           }
         } catch (_) {}
       }
-      return Array.isArray(kvPosts) ? kvPosts : [];
+      return [];
     };
 
     const escapeHtml = (str = "") =>
@@ -65,6 +103,9 @@ export default {
       const enUrl = `${baseUrl}/post.html?slug=${slugEnc}&lang=en`;
       const imgTag = post.image
         ? `<img src="${escapeHtml(post.image)}" alt="${escapeHtml(title)}" class="w-full max-h-[420px] object-cover rounded-2xl mb-6 shadow" />`
+        : "";
+      const extLink = post.url
+        ? `<div class="mt-8 pt-5 border-t"><a href="${escapeHtml(post.url)}" target="_blank" rel="noopener noreferrer" class="inline-block px-5 py-2.5 rounded-xl bg-[#0b8f5b] text-white font-bold text-sm">${isEn ? "Visit Portal Link →" : "الانتقال إلى الرابط المعتمد ←"}</a></div>`
         : "";
 
       return `<!DOCTYPE html>
@@ -95,7 +136,8 @@ export default {
       <div class="text-xs text-slate-400 mb-2">${escapeHtml(post.date || "")}</div>
       <h1 class="text-2xl sm:text-3xl font-black text-slate-900 mb-6 leading-snug">${escapeHtml(title)}</h1>
       ${imgTag}
-      <div class="prose max-w-none leading-8 text-slate-700 space-y-4">${bodyHtml}</div>
+      <div class="prose max-w-none leading-8 text-slate-700 space-y-4 whitespace-pre-line">${escapeHtml(bodyHtml)}</div>
+      ${extLink}
     </article>
   </main>
 </body>
@@ -115,16 +157,13 @@ export default {
         const slug = encodeURIComponent(p.slug || p.id);
         xml += `  <url><loc>${base}/post.html?slug=${slug}&amp;lang=ar</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>\n`;
         xml += `  <url><loc>${base}/post.html?slug=${slug}&amp;lang=en</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>\n`;
-        if (p.path) {
-          xml += `  <url><loc>${base}${escapeHtml(p.path)}</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>\n`;
-        }
       }
       xml += `</urlset>`;
       return new Response(xml, { headers: { "Content-Type": "application/xml; charset=utf-8" } });
     }
 
     if (rawPath === "/api/config") {
-      const settings = await getKV("settings", {
+      const defaultSettings = {
         whatsapp: "966543373564",
         phone: "+966-11-211-0000",
         logoUrl: "https://blogger.googleusercontent.com/img/a/AVvXsEgq3oR0PP04e7mdqe9gJXhPbNaMr8McinjJh35Dg7Sn-rpttJIZMWzr0czfd692jMHvfQqtnh1i9TaIEfZLlb4vu7pE7dgWdUm7pQaBebbhn_2UnO8O88UQ-D70_0hBJJJHMb7agIBGnajVFFPrXaYkWXoLbHJpB3s65Ml8GjnIUa05VmsBRZ5s4UoF0z-E=rw",
@@ -137,7 +176,9 @@ export default {
         keywordsEn: "Alwaleed Philanthropies, humanitarian aid Saudi Arabia, financial assistance request, social support programs, application tracking, charity initiatives",
         descriptionAr: "بوابة إلكترونية باللغة العربية لتقديم طلبات المساعدة والشكاوى والمساهمات والاستعلام عن الطلبات المسجلة، مع واجهة سهلة وسريعة لمستخدمي المملكة العربية السعودية.",
         descriptionEn: "Official electronic portal to submit assistance requests, complaints, and contributions, and track registered applications."
-      });
+      };
+      const kvSettings = await getKV("settings", {});
+      const settings = { ...defaultSettings, ...(kvSettings && typeof kvSettings === "object" ? kvSettings : {}) };
       const posts = await getAllPosts();
       return Response.json({ isYemen: isYemenIP, country, settings, posts }, { headers: cors });
     }
@@ -145,7 +186,7 @@ export default {
     if (rawPath === "/api/post") {
       const slug = (url.searchParams.get("slug") || "").trim();
       const posts = await getAllPosts();
-      const post = posts.find(p => p.slug === slug || p.id === slug || p.path === slug) || null;
+      const post = posts.find(p => p.slug === slug || p.id === slug || p.path === slug || `/${p.slug}.html` === slug) || null;
       return Response.json({ post, isYemen: isYemenIP }, { headers: cors });
     }
 
@@ -180,17 +221,28 @@ export default {
       return Response.json({ messages: chats[sid] || [] }, { headers: cors });
     }
     if (rawPath === "/api/chat" && request.method === "POST") {
-      const { sid, sender, text } = await request.json();
+      const { sid, text } = await request.json();
       if (!sid || !text) return Response.json({ error: "missing" }, { status: 400, headers: cors });
       const chats = await getKV("chats", {});
       if (!chats[sid]) chats[sid] = [];
-      chats[sid].push({ sender: sender || "user", text, time: new Date().toISOString() });
+      chats[sid].push({ sender: "user", text, time: new Date().toISOString() });
       await setKV("chats", chats);
       return Response.json({ success: true, messages: chats[sid] }, { headers: cors });
     }
 
     if (rawPath.startsWith("/api/admin/")) {
       if (!isAuth()) return Response.json({ error: "Unauthorized" }, { status: 401, headers: cors });
+
+      if (rawPath === "/api/admin/chat" && request.method === "POST") {
+        const { sid, text } = await request.json();
+        if (!sid || !text) return Response.json({ error: "missing" }, { status: 400, headers: cors });
+        const chats = await getKV("chats", {});
+        if (!chats[sid]) chats[sid] = [];
+        chats[sid].push({ sender: "admin", text, time: new Date().toISOString() });
+        await setKV("chats", chats);
+        return Response.json({ success: true, messages: chats[sid] }, { headers: cors });
+      }
+
       if (rawPath === "/api/admin/data" && request.method === "GET") {
         return Response.json({
           applications: await getKV("applications", []),
@@ -229,7 +281,7 @@ export default {
         const slug = body.linkMode === "random" ? randomSlug : (cleanSlug || randomSlug);
         const customPath = rawSlugInput.startsWith("/") ? rawSlugInput : `/${slug}.html`;
 
-        const newPost = {
+        const newPost = normalizePost({
           id: Date.now().toString(),
           slug,
           path: customPath,
@@ -242,7 +294,7 @@ export default {
           contentEn: body.contentEn || body.descEn || "",
           image: body.image || "",
           date: new Date().toLocaleDateString("en-CA")
-        };
+        });
         posts.unshift(newPost);
         await setKV("posts", posts);
         return Response.json({ success: true, post: newPost }, { headers: cors });
@@ -255,27 +307,13 @@ export default {
         const mapByKey = new Map();
 
         for (const p of current) {
-          mapByKey.set(p.path || p.slug || p.id, p);
+          const norm = normalizePost(p);
+          mapByKey.set(norm.path || norm.slug || norm.id, norm);
         }
-        for (const p of incoming) {
-          const slug = (p.slug || p.id || ("p-" + Math.random().toString(36).slice(2, 8))).toString();
-          const pathVal = p.path || `/${slug}.html`;
-          const normalized = {
-            id: String(p.id || (Date.now() + Math.random())),
-            slug,
-            path: pathVal,
-            linkMode: p.linkMode || "fixed",
-            titleAr: p.titleAr || "",
-            titleEn: p.titleEn || "",
-            descAr: p.descAr || "",
-            descEn: p.descEn || "",
-            contentAr: p.contentAr || p.descAr || "",
-            contentEn: p.contentEn || p.descEn || "",
-            image: p.image || "",
-            date: p.date || new Date().toLocaleDateString("en-CA")
-          };
-          mapByKey.set(pathVal, normalized);
-        }
+        incoming.forEach((p, idx) => {
+          const normalized = normalizePost(p, idx);
+          mapByKey.set(normalized.path, normalized);
+        });
 
         const merged = Array.from(mapByKey.values());
         await setKV("posts", merged);
