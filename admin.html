@@ -257,46 +257,75 @@
       } catch (e) {
         statusEl.textContent = 'خطأ أثناء اختبار الاتصال: ' + (e.name === 'AbortError' ? 'انتهت مهلة الاتصال' : e.message);
       }
+    }async function syncOldPostsImagesToRepo() {
+  const statusEl = document.getElementById('repoStatusMsg');
+  saveRepoConfigLocal();
+  const cfg = getRepoCfg();
+
+  if (!cfg.repo || !cfg.token) {
+    alert('أدخل اسم المستودع (owner/repo) ورمز GitHub Token أولاً.');
+    return;
+  }
+  if (!Array.isArray(latestPostsCache) || !latestPostsCache.length) {
+    alert('لا توجد منشورات سابقة لترحيل صورها.');
+    return;
+  }
+
+  let converted = 0;
+  let blocked = 0;
+  let skipped = 0;
+  const updatedPosts = [];
+
+  for (let i = 0; i < latestPostsCache.length; i++) {
+    const p = { ...latestPostsCache[i] };
+    if (statusEl) {
+      statusEl.textContent = `جاري فحص صور المنشورات (${i + 1}/${latestPostsCache.length})...`;
     }
-async function syncOldPostsImagesToRepo() {
-      const statusEl = document.getElementById('repoStatusMsg');
-      const cfg = getRepoCfg();
-      if (!cfg.repo || !cfg.token) return alert('أدخل المستودع ورمز GitHub Token أولاً.');
-      if (!Array.isArray(latestPostsCache) || !latestPostsCache.length) return alert('لا توجد منشورات سابقة.');
 
-      let converted = 0;
-      const updatedPosts = [];
+    if (!p.image) {
+      skipped++;
+      updatedPosts.push(p);
+      continue;
+    }
 
-      for (let i = 0; i < latestPostsCache.length; i++) {
-        const p = { ...latestPostsCache[i] };
-        if (statusEl) statusEl.textContent = `فحص صور المنشورات (${i + 1}/${latestPostsCache.length})...`;
-        if (p.image && !isAlreadyRepoUrl(p.image, cfg)) {
-          const res = await mirrorUrlToGithubDirect(p.image, `post-${p.slug || p.id || i}`);
-          if (res.converted) {
-            p.image = res.url;
-            converted++;
-          }
-          await sleep(350);
-        }
-        updatedPosts.push(p);
-      }
+    if (isAlreadyRepoUrl(p.image, cfg)) {
+      skipped++;
+      updatedPosts.push(p);
+      continue;
+    }
 
-      if (converted > 0) {
-        const resp = await fetch('/api/admin/posts/import', {
-          method: 'POST',
-          headers: hdr(),
-          body: JSON.stringify({ posts: updatedPosts, mode: 'merge' })
-        });
-        if (resp.ok) await loadAll();
-      }
+    const res = await mirrorUrlToGithubDirect(p.image, `post-${p.slug || p.id || i}`);
+    if (res.converted) {
+      p.image = res.url;
+      converted++;
+    } else if (res.reason === 'cors_or_network') {
+      blocked++;
+    } else {
+      skipped++;
+    }
 
-     let converted = 0;
-    let blocked = 0;
-// داخل الحلقة بعد res = await mirrorUrlToGithubDirect(...):
-// if (res.converted) { p.image = res.url; converted++; } else if (res.reason === 'cors_or_network') { blocked++; }
-// في النهاية:
-     if (statusEl) {
-        statusEl.textContent = `تم نقل ${converted} صورة` + (blocked ? `، وتعذر جلب ${blocked} رابط من المتصفح (CORS).` : '.');
+    updatedPosts.push(p);
+    await sleep(350);
+  }
+
+  if (converted > 0) {
+    const resp = await fetch('/api/admin/posts/import', {
+      method: 'POST',
+      headers: hdr(),
+      body: JSON.stringify({ posts: updatedPosts, mode: 'merge' })
+    });
+    if (resp.ok) {
+      await loadAll();
+    } else if (statusEl) {
+      statusEl.textContent = `تم رفع ${converted} صورة للمستودع، لكن فشل تحديث posts في الخادم (${resp.status}).`;
+      return;
+    }
+  }
+
+  if (statusEl) {
+    statusEl.textContent =
+      `اكتمل الترحيل: تم نقل ${converted} صورة، تخطي ${skipped} رابط، وتعذر جلب ${blocked} رابط من المتصفح (CORS).`;
+  }
 }
     }
     function compressImageFileToBase64(fileOrBlob, maxWidth = 1280, quality = 0.82) {
