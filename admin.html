@@ -38,7 +38,7 @@
       </div>
     </div>
 
-    <div class="bg-white p-6 rounded-2xl shadow space-y-3 border-r-4 border-indigo-600">
+    <div id="githubRepoSection" class="bg-white p-6 rounded-2xl shadow space-y-3 border-r-4 border-indigo-600">
       <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
         <h2 class="font-black text-lg">🗂️ إعدادات مستودع الصور المباشر (GitHub Repo Direct)</h2>
         <span class="text-xs text-slate-500">يرفع الصور مباشرة إلى مستودعك ويستبدل الروابط دون استهلاك خطة Cloudflare المجانية</span>
@@ -58,7 +58,10 @@
         </div>
         <div class="md:col-span-2">
           <label class="text-xs font-bold">GitHub Personal Access Token (يُحفظ محلياً في متصفحك فقط)</label>
-          <input id="ghTokenInput" type="password" class="w-full p-2 border rounded-xl text-sm" dir="ltr" placeholder="github_pat_..." />
+          <div class="flex gap-2">
+            <input id="ghTokenInput" type="password" class="w-full p-2 border rounded-xl text-sm" dir="ltr" placeholder="github_pat_..." />
+            <button type="button" onclick="toggleTokenVisibility()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-xs font-bold shrink-0">👁️ إظهار</button>
+          </div>
         </div>
         <div>
           <label class="text-xs font-bold">بادئة CDN مخصصة (اختياري)</label>
@@ -76,11 +79,12 @@
           <option value="setWorkImg2">تعيين لصورة أعمالنا 2</option>
           <option value="setWorkImg3">تعيين لصورة أعمالنا 3</option>
         </select>
-        <button onclick="saveRepoConfigLocal()" class="px-4 py-2 bg-slate-800 text-white rounded-xl font-bold text-xs">💾 حفظ بيانات المستودع</button>
-        <button onclick="uploadSelectedFileToRepo()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-black text-xs">⬆️ رفع الصورة للمستودع وتبديل الرابط</button>
-        <button onclick="mirrorAllFormUrlsToRepo()" class="px-4 py-2 bg-[#0b8f5b] hover:bg-[#066b45] text-white rounded-xl font-black text-xs">🔄 تحويل كل الروابط الظاهرة إلى المستودع</button>
+        <button type="button" onclick="testRepoConnection()" class="px-4 py-2 bg-amber-100 hover:bg-amber-200 text-amber-950 rounded-xl font-black text-xs">🔌 اختبار الاتصال والتوكن</button>
+        <button type="button" onclick="saveRepoConfigLocal()" class="px-4 py-2 bg-slate-800 text-white rounded-xl font-bold text-xs">💾 حفظ بيانات المستودع</button>
+        <button type="button" onclick="uploadSelectedFileToRepo()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-black text-xs">⬆️ رفع الصورة للمستودع وتبديل الرابط</button>
+        <button type="button" onclick="mirrorAllFormUrlsToRepo()" class="px-4 py-2 bg-[#0b8f5b] hover:bg-[#066b45] text-white rounded-xl font-black text-xs">🔄 تحويل كل الروابط الظاهرة إلى المستودع</button>
       </div>
-      <div id="repoStatusMsg" class="text-xs font-bold text-indigo-700"></div>
+      <div id="repoStatusMsg" class="text-xs font-bold text-indigo-700 whitespace-pre-line"></div>
     </div>
 
     <div class="bg-white p-6 rounded-2xl shadow space-y-3 border-r-4 border-[#0b8f5b]">
@@ -178,9 +182,15 @@
   <script>
     let TOKEN = '';
 
+    function toggleTokenVisibility() {
+      const inp = document.getElementById('ghTokenInput');
+      if (!inp) return;
+      inp.type = inp.type === 'password' ? 'text' : 'password';
+    }
+
     function getRepoCfg() {
       return {
-        repo: (document.getElementById('ghRepoInput')?.value || localStorage.getItem('gh_media_repo') || '').trim(),
+        repo: (document.getElementById('ghRepoInput')?.value || localStorage.getItem('gh_media_repo') || '').trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/i, ''),
         branch: (document.getElementById('ghBranchInput')?.value || localStorage.getItem('gh_media_branch') || 'main').trim() || 'main',
         dir: (document.getElementById('ghDirInput')?.value || localStorage.getItem('gh_media_dir') || 'assets/media').trim().replace(/^\/+|\/+$/g, '') || 'assets/media',
         token: (document.getElementById('ghTokenInput')?.value || localStorage.getItem('gh_media_token') || '').trim(),
@@ -219,6 +229,33 @@
 
     function sleep(ms) {
       return new Promise(r => setTimeout(r, ms));
+    }
+
+    async function testRepoConnection() {
+      const statusEl = document.getElementById('repoStatusMsg');
+      saveRepoConfigLocal();
+      const cfg = getRepoCfg();
+      if (!cfg.repo || !cfg.token) {
+        statusEl.textContent = 'أدخل اسم المستودع (owner/repo) ورمز GitHub Token أولاً.';
+        return;
+      }
+      statusEl.textContent = 'جاري اختبار الاتصال بالمستودع...';
+      try {
+        const res = await fetchWithTimeout(`https://api.github.com/repos/${cfg.repo}`, {
+          headers: {
+            'Authorization': `Bearer ${cfg.token}`,
+            'Accept': 'application/vnd.github+json'
+          }
+        }, 12000);
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          statusEl.textContent = `فشل الاختبار (${res.status}): ${data.message || 'تحقق من اسم المستودع وصلاحيات التوكن (Contents: Read & Write)'}`;
+          return;
+        }
+        statusEl.textContent = `الاتصال ناجح بالمستودع: ${data.full_name} (الفرع الافتراضي: ${data.default_branch}) — يمكنك الآن رفع الصور.`;
+      } catch (e) {
+        statusEl.textContent = 'خطأ أثناء اختبار الاتصال: ' + (e.name === 'AbortError' ? 'انتهت مهلة الاتصال' : e.message);
+      }
     }
 
     function compressImageFileToBase64(fileOrBlob, maxWidth = 1280, quality = 0.82) {
@@ -341,18 +378,23 @@
 
     async function mirrorUrlToGithubDirect(srcUrl, hint = 'img') {
       const clean = (srcUrl || '').trim();
-      if (!clean || !/^https?:\/\//i.test(clean)) return clean;
+      if (!clean || !/^https?:\/\//i.test(clean)) return { url: clean, converted: false, reason: 'not_http' };
       const cfg = getRepoCfg();
-      if (!cfg.repo || !cfg.token) return clean;
-      if (isAlreadyRepoUrl(clean, cfg)) return clean;
+      if (!cfg.repo || !cfg.token) return { url: clean, converted: false, reason: 'no_cfg' };
+      if (isAlreadyRepoUrl(clean, cfg)) return { url: clean, converted: false, reason: 'already_repo' };
 
-      const resp = await fetchWithTimeout(clean, {}, 12000);
-      if (!resp.ok) return clean;
-      const blob = await resp.blob();
-      const maxW = hint.includes('logo') || hint.includes('favicon') ? 512 : 1280;
-      const { base64, ext } = await compressImageFileToBase64(blob, maxW, 0.82);
-      const filePath = `${cfg.dir}/${hint}-${Date.now().toString(36)}.${ext}`;
-      return await putBase64ToGithub(cfg, filePath, base64, `mirror: ${filePath}`);
+      try {
+        const resp = await fetchWithTimeout(clean, {}, 12000);
+        if (!resp.ok) return { url: clean, converted: false, reason: `fetch_${resp.status}` };
+        const blob = await resp.blob();
+        const maxW = hint.includes('logo') || hint.includes('favicon') ? 512 : 1280;
+        const { base64, ext } = await compressImageFileToBase64(blob, maxW, 0.82);
+        const filePath = `${cfg.dir}/${hint}-${Date.now().toString(36)}.${ext}`;
+        const nextUrl = await putBase64ToGithub(cfg, filePath, base64, `mirror: ${filePath}`);
+        return { url: nextUrl, converted: true, reason: 'ok' };
+      } catch (_) {
+        return { url: clean, converted: false, reason: 'cors_or_network' };
+      }
     }
 
     async function mirrorAllFormUrlsToRepo() {
@@ -365,6 +407,7 @@
         const fields = ['postImg', 'setLogo', 'setFavicon', 'setHeroImg', 'setWorkImg1', 'setWorkImg2', 'setWorkImg3'];
         let converted = 0;
         let skipped = 0;
+        let blockedByCors = 0;
 
         for (let i = 0; i < fields.length; i++) {
           const id = fields[i];
@@ -373,8 +416,13 @@
           if (!val) continue;
           if (isAlreadyRepoUrl(val, cfg)) { skipped++; continue; }
           if (statusEl) statusEl.textContent = `جاري تحويل (${id})... (${i + 1}/${fields.length})`;
-          const nextUrl = await mirrorUrlToGithubDirect(val, id.toLowerCase());
-          if (nextUrl !== val) { el.value = nextUrl; converted++; }
+          const res = await mirrorUrlToGithubDirect(val, id.toLowerCase());
+          if (res.converted) {
+            el.value = res.url;
+            converted++;
+          } else if (res.reason === 'cors_or_network') {
+            blockedByCors++;
+          }
           await sleep(450);
         }
 
@@ -390,16 +438,22 @@
               continue;
             }
             if (statusEl) statusEl.textContent = `جاري تحويل صور الهيرو (${i + 1}/${lines.length})...`;
-            const nextUrl = await mirrorUrlToGithubDirect(line, `hero-${i + 1}`);
-            if (nextUrl !== line) converted++;
-            outLines.push(nextUrl);
+            const res = await mirrorUrlToGithubDirect(line, `hero-${i + 1}`);
+            if (res.converted) {
+              converted++;
+            } else if (res.reason === 'cors_or_network') {
+              blockedByCors++;
+            }
+            outLines.push(res.url);
             await sleep(450);
           }
           galEl.value = outLines.join('\n');
         }
 
         if (statusEl) {
-          statusEl.textContent = `اكتمل التحويل: تم نقل ${converted} صورة وتخطي ${skipped} رابط جاهز. اضغط "حفظ الإعدادات" لتثبيتها.`;
+          statusEl.textContent =
+            `اكتمل التحويل: تم نقل ${converted} صورة، تخطي ${skipped} رابط جاهز` +
+            (blockedByCors ? `، وتعذر جلب ${blockedByCors} رابط بسبب CORS (ارفعها مباشرة من زر "رفع الصورة").` : '.');
         }
       } catch (e) {
         if (statusEl) statusEl.textContent = 'توقف التحويل: ' + (e.name === 'AbortError' ? 'انتهت مهلة الاتصال' : e.message);
@@ -424,11 +478,13 @@
       document.getElementById('openAdminChatPage').href = '/chat.html?role=admin&pass=' + encodeURIComponent(TOKEN);
       document.getElementById('loginBox').style.display = 'none';
       document.getElementById('dashboard').style.display = 'block';
-      loadRepoCfgToInputs(); renderAll(await res.json());
+      loadRepoCfgToInputs();
+      renderAll(await res.json());
     }
 
     async function loadAll() {
       const res = await fetch('/api/admin/data', { headers: hdr() });
+      if (!res.ok) return alert('تعذر تحديث البيانات');
       renderAll(await res.json());
     }
 
