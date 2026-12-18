@@ -11,5 +11,9 @@
       "binding": "ALWALEED_KV",
       "id": "e3cda9f1a3b24ba8aeb3d964d61daf32"
     }
-  ]
+  ],
+  "vars": {
+    "VAPID_PUBLIC_KEY": "BLYT-lFQLXBiBXGmmc-_wwTQD7XZuHpLR-yxk4nmhM8-wA0p-8lOYMFq0_o34uf2Ab420uCNu14YfEr71vQ0jx8",
+    "VAPID_SUBJECT": "mailto:General@Alwaleedphilanthropies.Org"
+  }
 }
