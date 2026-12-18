@@ -569,35 +569,64 @@ function startHeroGallery(images) {
       }
     }
 
-   async function loadConfig() {
+function withCacheBust(url, ver) {
+  if (!url || !ver) return url;
+  if (url.startsWith('data:') || url.startsWith('blob:')) return url;
+  const sep = url.includes('?') ? '&' : '?';
+  return `${url}${sep}v=${encodeURIComponent(ver)}`;
+}
+
+async function loadConfig() {
   const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(), 6000);
+  const t = setTimeout(() => ctrl.abort(), 5000);
   try {
-    const cached = localStorage.getItem('cached_site_config_v1');
-    if (cached && !SITE_CONFIG._hydratedFromCache) {
+    const cachedRaw = localStorage.getItem('cached_site_config_v1');
+    if (cachedRaw && !SITE_CONFIG._hydratedFromCache) {
       SITE_CONFIG._hydratedFromCache = true;
-      const cData = JSON.parse(cached);
-      if (cData.settings) applySiteMedia(cData.settings);
+      const cData = JSON.parse(cachedRaw);
+      const ver = cData.updatedAt || '';
+      if (cData.settings) applySiteMedia(cData.settings, ver);
       if (Array.isArray(cData.posts)) {
         SITE_CONFIG.posts = cData.posts;
+        SITE_CONFIG._ver = ver;
         renderPosts();
       }
     }
-    const res = await fetch('/api/config', { signal: ctrl.signal });
+
+    const res = await fetch('/api/config?_=' + Date.now(), {
+      signal: ctrl.signal,
+      cache: 'no-store'
+    });
+    if (!res.ok) return;
     const data = await res.json();
-    localStorage.setItem('cached_site_config_v1', JSON.stringify({ settings: data.settings, posts: data.posts }));
+    const ver = String(data.updatedAt || (data.settings && data.settings.updatedAt) || '');
+
+    const prevRaw = localStorage.getItem('cached_site_config_v1');
+    const nextPayload = JSON.stringify({ updatedAt: ver, settings: data.settings, posts: data.posts });
+    const changed = prevRaw !== nextPayload;
+
+    if (changed) {
+      localStorage.setItem('cached_site_config_v1', nextPayload);
+    }
+
     SITE_CONFIG.isYemenIP = data.isYemen === true;
     SITE_CONFIG.whatsapp = data.settings.whatsapp || '966543373564';
     SITE_CONFIG.posts = data.posts || [];
     SITE_CONFIG.broadcasts = data.broadcasts || [];
+    SITE_CONFIG._ver = ver;
+
     document.getElementById('footerPhone').textContent = data.settings.phone || '+966-11-211-0000';
     const kw = LANG === 'en' ? data.settings.keywordsEn : data.settings.keywordsAr;
     const desc = LANG === 'en' ? data.settings.descriptionEn : data.settings.descriptionAr;
     if (kw) document.getElementById('metaKeywords').setAttribute('content', kw);
     if (desc) document.getElementById('metaDesc').setAttribute('content', desc);
-    applySiteMedia(data.settings);
-    updateWhatsAppVisibility();
-    applyLangUI();
+
+    if (changed || !SITE_CONFIG._appliedOnce) {
+      SITE_CONFIG._appliedOnce = true;
+      applySiteMedia(data.settings, ver);
+      updateWhatsAppVisibility();
+      applyLangUI();
+    }
     checkIncomingBroadcasts(SITE_CONFIG.broadcasts);
   } catch (e) {
     if (e && e.name !== 'AbortError') console.error(e);
