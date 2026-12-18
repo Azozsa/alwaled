@@ -1,0 +1,15 @@
+{
+  "name": "alwaled",
+  "main": "_worker.js",
+  "compatibility_date": "2026-12-18",
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS"
+  },
+  "kv_namespaces": [
+    {
+      "binding": "ALWALEED_KV",
+      "id": "e3cda9f1a3b24ba8aeb3d964d61daf32"
+    }
+  ]
+}
