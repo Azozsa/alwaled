@@ -837,7 +837,67 @@
       alert('تم حفظ الإعدادات والصور بنجاح');
       loadAll();
     }
+// 1) حفظ تلقائي لإعدادات المستودع ومسودة المنشور
+function setupAdminAutosave() {
+  const draftFields = [
+    'ghRepoInput', 'ghBranchInput', 'ghDirInput', 'ghTokenInput', 'ghCdnPrefixInput',
+    'titleAr', 'titleEn', 'descAr', 'descEn', 'contentAr', 'contentEn',
+    'postKwAr', 'postKwEn', 'postImg', 'postSlug'
+  ];
+  const saveDraft = () => {
+    const data = {};
+    draftFields.forEach(id => {
+      const el = document.getElementById(id);
+      if (el && id !== 'ghTokenInput') data[id] = el.value;
+    });
+    localStorage.setItem('admin_autosave_v1', JSON.stringify(data));
+    saveRepoConfigLocal();
+    const st = document.getElementById('repoStatusMsg');
+    if (st && document.getElementById('dashboard')?.style.display !== 'none') {
+      st.dataset.autosaved = new Date().toLocaleTimeString('ar-EG');
+    }
+  };
+  draftFields.forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('input', saveDraft);
+    el.addEventListener('change', saveDraft);
+  });
+  setInterval(() => {
+    if (document.getElementById('dashboard')?.style.display !== 'none') saveDraft();
+  }, 15000);
+}
 
+// 2) رفع صور كل المنشورات السابقة إلى المستودع وتحديثها
+async function mirrorAllExistingPostsToRepo() {
+  const statusEl = document.getElementById('repoStatusMsg');
+  const cfg = getRepoCfg();
+  if (!cfg.repo || !cfg.token) return alert('أدخل اسم المستودع ورمز GitHub Token أولاً.');
+  if (!Array.isArray(latestPostsCache) || !latestPostsCache.length) return alert('لا توجد منشورات سابقة لرفعها.');
+
+  let updatedCount = 0;
+  const updatedPosts = [];
+  for (let i = 0; i < latestPostsCache.length; i++) {
+    const p = { ...latestPostsCache[i] };
+    if (statusEl) statusEl.textContent = `جاري فحص ورفع صور المنشورات السابقة (${i + 1}/${latestPostsCache.length})...`;
+    if (p.image && !isAlreadyRepoUrl(p.image, cfg)) {
+      const res = await mirrorUrlToGithubDirect(p.image, `post-${p.slug || p.id || i}`);
+      if (res.converted) { p.image = res.url; updatedCount++; }
+      await sleep(400);
+    }
+    updatedPosts.push(p);
+  }
+
+  if (updatedCount > 0) {
+    const resp = await fetch('/api/admin/posts/import', {
+      method: 'POST',
+      headers: hdr(),
+      body: JSON.stringify({ posts: updatedPosts, mode: 'merge' })
+    });
+    if (resp.ok) await loadAll();
+  }
+  if (statusEl) statusEl.textContent = `اكتمل فحص المنشورات السابقة: تم رفع وتحديث ${updatedCount} صورة.`;
+}
     async function updApp(id, silent = false) {
       await fetch('/api/admin/application', {
         method: 'POST',
