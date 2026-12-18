@@ -5,6 +5,33 @@ export default {
     const country = request.cf ? request.cf.country : (request.headers.get("cf-ipcountry") || "UNKNOWN");
     const isYemenIP = country === "YE";
 
+    const REGION_NAMES_AR = {
+      YE: "اليمن",
+      SA: "السعودية",
+      AE: "الإمارات",
+      KW: "الكويت",
+      QA: "قطر",
+      BH: "البحرين",
+      OM: "عُمان",
+      EG: "مصر",
+      JO: "الأردن",
+      IQ: "العراق",
+      LB: "لبنان",
+      SY: "سوريا",
+      PS: "فلسطين",
+      MA: "المغرب",
+      DZ: "الجزائر",
+      TN: "تونس",
+      LY: "ليبيا",
+      SD: "السودان",
+      TR: "تركيا",
+      US: "الولايات المتحدة",
+      GB: "بريطانيا",
+      DE: "ألمانيا",
+      FR: "فرنسا"
+    };
+    const visitorCountryAr = REGION_NAMES_AR[country] || (country && country !== "UNKNOWN" ? country : "دولة غير محددة");
+
     const cors = {
       "Access-Control-Allow-Origin": "*",
       "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
@@ -203,14 +230,14 @@ export default {
       const settings = { ...defaultSettings, ...(kvSettings && typeof kvSettings === "object" ? kvSettings : {}) };
       const posts = await getAllPosts();
       const broadcasts = await getKV("broadcasts", []);
-      return Response.json({ isYemen: isYemenIP, country, settings, posts, broadcasts }, { headers: cors });
+      return Response.json({ isYemen: isYemenIP, country, visitorCountryAr, settings, posts, broadcasts }, { headers: cors });
     }
 
     if (rawPath === "/api/post") {
       const slug = (url.searchParams.get("slug") || "").trim();
       const posts = await getAllPosts();
       const post = posts.find(p => p.slug === slug || p.id === slug || p.path === slug || `/${p.slug}.html` === slug) || null;
-      return Response.json({ post, isYemen: isYemenIP }, { headers: cors });
+      return Response.json({ post, isYemen: isYemenIP, visitorCountryAr }, { headers: cors });
     }
 
     if (rawPath === "/api/apply" && request.method === "POST") {
@@ -253,19 +280,26 @@ export default {
     if (rawPath === "/api/chat" && request.method === "GET") {
       const sid = url.searchParams.get("sid");
       const chats = await getKV("chats", {});
+      const meta = await getKV("chat_meta", {});
       const list = Array.isArray(chats[sid]) ? chats[sid] : [];
-      return Response.json({ messages: list, updatedAt: list.length ? list[list.length - 1].time : null }, { headers: cors });
+      return Response.json({
+        messages: list,
+        visitorCountryAr: meta[sid]?.countryAr || visitorCountryAr,
+        updatedAt: list.length ? list[list.length - 1].time : null
+      }, { headers: cors });
     }
 
     if (rawPath === "/api/chat" && request.method === "POST") {
-      const { sid, senderName, text, mediaType, mediaData, mediaName, duration } = await request.json();
+      const { sid, senderName, text, mediaType, mediaData, mediaName, duration, countryAr } = await request.json();
       if (!sid || (!text && !mediaData)) return Response.json({ error: "missing" }, { status: 400, headers: cors });
       const chats = await getKV("chats", {});
       if (!Array.isArray(chats[sid])) chats[sid] = [];
+      const resolvedCountry = countryAr || visitorCountryAr;
       chats[sid].push({
         id: "msg_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
         sender: "user",
         senderName: senderName || "",
+        countryAr: resolvedCountry,
         text: text || "",
         mediaType: mediaType || "",
         mediaData: mediaData || "",
@@ -274,7 +308,15 @@ export default {
         time: new Date().toISOString()
       });
       await setKV("chats", chats);
-      return Response.json({ success: true, messages: chats[sid] }, { headers: cors });
+
+      const meta = await getKV("chat_meta", {});
+      meta[sid] = {
+        countryAr: meta[sid]?.countryAr || resolvedCountry,
+        countryCode: meta[sid]?.countryCode || country
+      };
+      await setKV("chat_meta", meta);
+
+      return Response.json({ success: true, messages: chats[sid], visitorCountryAr: resolvedCountry }, { headers: cors });
     }
 
     if (rawPath.startsWith("/api/admin/")) {
@@ -331,6 +373,7 @@ export default {
           applications: await getKV("applications", []),
           posts: await getAllPosts(),
           chats: await getKV("chats", {}),
+          chatMeta: await getKV("chat_meta", {}),
           settings: await getKV("settings", {}),
           broadcasts: await getKV("broadcasts", [])
         }, { headers: cors });
