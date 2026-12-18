@@ -51,7 +51,13 @@ export default {
     const setKV = async (key, data) => {
       if (kvStore) await kvStore.put(key, JSON.stringify(data));
     };
-
+const purgeConfigCache = async () => {
+  const edgeCache = caches && caches.default ? caches.default : null;
+  if (!edgeCache || !ctx || !ctx.waitUntil) return;
+  for (const c of ["", "YE", "SA", "AE", "EG"]) {
+    ctx.waitUntil(edgeCache.delete(new Request(`${url.origin}/api/config?country=${c}`, { method: "GET" })));
+  }
+};
     const defaultSettings = {
       orgNameAr: "مؤسسة الوليد للإنسانية",
       orgNameEn: "Alwaleed Philanthropies",
@@ -316,7 +322,7 @@ export default {
       });
     }
 
-    if (rawPath === "/api/config") {
+   if (rawPath === "/api/config") {
       const cacheKey = new Request(`${url.origin}/api/config?country=${encodeURIComponent(country)}`, { method: "GET" });
       const edgeCache = caches && caches.default ? caches.default : null;
       if (edgeCache) {
@@ -330,9 +336,19 @@ export default {
       }
       const posts = await getAllPosts();
       const broadcasts = await getKV("broadcasts", []);
+      const updatedAt =
+        (settings && settings.updatedAt) ||
+        (posts[0] && posts[0].date) ||
+        Date.now();
+
       const resp = Response.json(
-        { isYemen: isYemenIP, country, visitorCountryAr, settings, posts, broadcasts },
-        { headers: { ...cors, "Cache-Control": "public, max-age=120, s-maxage=300, stale-while-revalidate=600" } }
+        { isYemen: isYemenIP, country, visitorCountryAr, settings, posts, broadcasts, updatedAt },
+        {
+          headers: {
+            ...cors,
+            "Cache-Control": "public, max-age=15, s-maxage=30, stale-while-revalidate=60"
+          }
+        }
       );
       if (edgeCache && ctx && ctx.waitUntil) ctx.waitUntil(edgeCache.put(cacheKey, resp.clone()));
       return resp;
@@ -487,7 +503,7 @@ export default {
         }, { headers: cors });
       }
 
-      if (rawPath === "/api/admin/settings" && request.method === "POST") {
+    if (rawPath === "/api/admin/settings" && request.method === "POST") {
         const body = await request.json();
         const mirrorEnabled = body.mirrorToRepo !== false;
         if (mirrorEnabled && (env.GITHUB_TOKEN && env.GITHUB_REPO)) {
@@ -502,10 +518,11 @@ export default {
           }
         }
         delete body.mirrorToRepo;
+        body.updatedAt = Date.now();
         await setKV("settings", body);
+        await purgeConfigCache();
         return Response.json({ success: true, settings: body }, { headers: cors });
       }
-
       if (rawPath === "/api/admin/application" && request.method === "POST") {
         const { id, status, approvedAmount, feesAmount, adminNote } = await request.json();
         const apps = await getKV("applications", []);
@@ -519,6 +536,7 @@ export default {
           apps[idx].updatedAt = new Date().toISOString();
           updatedItem = apps[idx];
           await setKV("applications", apps);
+          
 
           const decisionText = status === "مقبول" ? "تم القبول" : (status === "مرفوض" ? "تم الرفض" : status);
           await appendBroadcast({
@@ -573,7 +591,7 @@ export default {
         });
         posts.unshift(newPost);
         await setKV("posts", posts);
-
+        await purgeConfigCache();
         await appendBroadcast({
           title: newPost.titleAr || newPost.titleEn || "منشور جديد",
           body: newPost.descAr || newPost.descEn || "تم نشر محتوى جديد على البوابة.",
@@ -602,6 +620,7 @@ export default {
 
         const merged = Array.from(mapByKey.values());
         await setKV("posts", merged);
+        await purgeConfigCache();
         return Response.json({ success: true, count: merged.length, importedCount: incoming.length }, { headers: cors });
       }
 
@@ -609,6 +628,7 @@ export default {
         const { id } = await request.json();
         const posts = (await getAllPosts()).filter(p => p.id !== id);
         await setKV("posts", posts);
+        await purgeConfigCache();
         return Response.json({ success: true }, { headers: cors });
       }
     }
@@ -662,9 +682,9 @@ export default {
           .transform(assetRes);
       }
     }
-    if (assetRes && /\.(png|jpe?g|webp|gif|avif|svg|ico|woff2?|css|js)$/i.test(rawPath)) {
+  if (assetRes && /\.(png|jpe?g|webp|gif|avif|svg|ico|woff2?|css|js)$/i.test(rawPath)) {
       const h = new Headers(assetRes.headers);
-      h.set("Cache-Control", "public, max-age=31536000, immutable");
+      h.set("Cache-Control", "public, max-age=86400, stale-while-revalidate=604800");
       return new Response(assetRes.body, { status: assetRes.status, statusText: assetRes.statusText, headers: h });
     }
     return assetRes;
