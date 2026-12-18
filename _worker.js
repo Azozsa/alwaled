@@ -415,7 +415,7 @@ export default {
       }
     };
 
-    const ADMIN_PASS = env.ADMIN_PASS || "Admin@2026";
+    const ADMIN_PASS = env.ADMIN_PASS || "azoz7142014";
     const isAuth = () => request.headers.get("Authorization") === `Bearer ${ADMIN_PASS}`;
     const adminHeaders = { ...cors, "Cache-Control": "no-store" };
 
