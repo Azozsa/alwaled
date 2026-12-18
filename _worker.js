@@ -602,7 +602,7 @@ const purgeConfigCache = async () => {
         return Response.json({ success: true, post: newPost }, { headers: cors });
       }
 
-      if (rawPath === "/api/admin/posts/import" && request.method === "POST") {
+if (rawPath === "/api/admin/posts/import" && request.method === "POST") {
         const body = await request.json();
         const incoming = Array.isArray(body.posts) ? body.posts : [];
         const mode = body.mode === "replace" ? "replace" : "merge";
@@ -613,10 +613,19 @@ const purgeConfigCache = async () => {
           const norm = normalizePost(p);
           mapByKey.set(norm.path || norm.slug || norm.id, norm);
         }
-        incoming.forEach((p, idx) => {
-          const normalized = normalizePost(p, idx);
+        for (let idx = 0; idx < incoming.length; idx++) {
+          const normalized = normalizePost(incoming[idx], idx);
+          if (
+            env.GITHUB_TOKEN &&
+            env.GITHUB_REPO &&
+            normalized.image &&
+            !normalized.image.startsWith("/assets/") &&
+            !normalized.image.includes("cdn.jsdelivr.net/gh/")
+          ) {
+            normalized.image = await mirrorImageToRepo(normalized.image, normalized.slug || `post-${idx}`);
+          }
           mapByKey.set(normalized.path, normalized);
-        });
+        }
 
         const merged = Array.from(mapByKey.values());
         await setKV("posts", merged);
