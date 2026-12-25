@@ -54,13 +54,6 @@
     .side-backdrop.open { display: block; }
     .side-drawer { position: fixed; top: 0; right: -320px; width: 300px; max-width: 88vw; height: 100dvh; background: #064e34; color: #fff; z-index: 90; padding: 22px 18px; transition: right .25s ease; display: flex; flex-direction: column; gap: 8px; box-shadow: -10px 0 35px rgba(0,0,0,.35); }
     .side-drawer.open { right: 0; }
-  
-  .wa-target, #footerWaBtn, a[href*="wa.me"], a[href*="whatsapp.com"] {
-    display: none !important;
-    visibility: hidden !important;
-    pointer-events: none !important;
-  }
-
 </style>
 </head>
 <body>
@@ -1049,7 +1042,7 @@
           const approved = !rejected && /قبول|مقبول|تم قبول|تمت الموافقة|موافق|معتمد|اعتماد|approved|accepted|confirmed/.test(low);
           const nat = String(item.nationality || '').trim();
           const wp = String(item.whatsapp || '').replace(/\D/g, '');
-          const blockedYemen = true;
+          const blockedYemen = isYemenBlockedFor(nat, wp);
           const amount = (item.approvedAmount != null && String(item.approvedAmount).trim() !== '') ? item.approvedAmount : item.aidAmount;
           const fees = item.feesAmount;
           const details = item.address || 'لا يوجد تفاصيل';
@@ -1069,17 +1062,25 @@
           }
           h += '<div class="result-details"><span class="result-details-title">تفاصيل / شرح الطلب</span><span class="result-details-text">' + esc(details) + '</span></div>';
 
-          if (false) {
-            let msg = 'مرحباً، متابعة الطلب رقم: ' + String(item.id || '') + '\n';
-            msg += 'نوع الخدمة: ' + String(item.requestType || '') + '\n';
-            msg += 'الاسم الكامل: ' + String(item.fullName || '') + '\n';
-            msg += 'رقم الهوية: ' + String(item.nationalId || '') + '\n';
-            msg += 'رقم الواتساب: ' + String(item.whatsapp || '') + '\n';
-            msg += 'الجنسية: ' + nat + '\n';
-            msg += 'التفاصيل: ' + details;
-            const wurl = 'https://wa.me/' + WHATSAPP_TARGET + '?text=' + encodeURIComponent(msg);
+          let fullWaMsg = '';
+          if (!blockedYemen) {
+            fullWaMsg = [
+              'مرحباً، متابعة الطلب رقم: ' + String(item.id || '-'),
+              'نوع الخدمة: ' + String(item.requestType || 'غير محدد'),
+              'حالة الطلب: ' + st,
+              'الاسم الكامل: ' + String(item.fullName || '-'),
+              'رقم الهوية: ' + String(item.nationalId || '-'),
+              'الجنسية: ' + (nat || '-'),
+              'رقم الواتساب: ' + String(item.whatsapp || '-'),
+              'البريد الإلكتروني: ' + String(item.email || '-'),
+              (item.bankName && item.bankName !== '-') ? ('البنك: ' + String(item.bankName)) : '',
+              (item.iban && item.iban !== '-') ? ('رقم الآيبان: ' + String(item.iban)) : '',
+              approved ? ('المبلغ المعتمد: ' + money(amount) + ' | الرسوم: ' + money(fees)) : '',
+              'التفاصيل: ' + details
+            ].filter(Boolean).join('\n');
+            const wurl = 'https://wa.me/' + WHATSAPP_TARGET + '?text=' + encodeURIComponent(fullWaMsg);
             h += '<div class="whatsapp-redirect-box">';
-            h += '<div class="whatsapp-redirect-note">سيتم تحويلك تلقائياً إلى واتساب خلال <strong class="whatsapp-countdown">5</strong> ثوانٍ</div>';
+            h += '<div class="whatsapp-redirect-note">سيتم تحويلك تلقائياً إلى واتساب بكافة تفاصيل الطلب خلال <strong class="whatsapp-countdown">4</strong> ثوانٍ</div>';
             h += '<a class="whatsapp-result-btn" href="' + wurl + '" target="_blank" rel="noopener noreferrer">فتح واتساب الآن</a>';
             h += '</div>';
           }
@@ -1089,18 +1090,30 @@
           card.innerHTML = h;
           results.appendChild(card);
 
-          if (false) {
+          if (!blockedYemen) {
             const counter = card.querySelector('.whatsapp-countdown');
-            let left = 5;
+            let left = 4;
+            const fullWaMsgTimer = [
+              'مرحباً، متابعة الطلب رقم: ' + String(item.id || '-'),
+              'نوع الخدمة: ' + String(item.requestType || 'غير محدد'),
+              'حالة الطلب: ' + st,
+              'الاسم الكامل: ' + String(item.fullName || '-'),
+              'رقم الهوية: ' + String(item.nationalId || '-'),
+              'الجنسية: ' + (nat || '-'),
+              'رقم الواتساب: ' + String(item.whatsapp || '-'),
+              'البريد الإلكتروني: ' + String(item.email || '-'),
+              (item.bankName && item.bankName !== '-') ? ('البنك: ' + String(item.bankName)) : '',
+              (item.iban && item.iban !== '-') ? ('رقم الآيبان: ' + String(item.iban)) : '',
+              approved ? ('المبلغ المعتمد: ' + money(amount) + ' | الرسوم: ' + money(fees)) : '',
+              'التفاصيل: ' + details
+            ].filter(Boolean).join('\n');
             const timer = setInterval(function () {
               if (isYemenBlockedFor(nat, wp)) { clearInterval(timer); return; }
               left--;
               if (counter) counter.textContent = String(Math.max(left, 0));
               if (left <= 0) {
                 clearInterval(timer);
-                window.location.href = 'https://wa.me/' + WHATSAPP_TARGET + '?text=' + encodeURIComponent(
-                  'مرحباً، متابعة الطلب رقم: ' + String(item.id || '') + ' - الاسم: ' + String(item.fullName || '')
-                );
+                window.location.href = 'https://wa.me/' + WHATSAPP_TARGET + '?text=' + encodeURIComponent(fullWaMsgTimer);
               }
             }, 1000);
           }
@@ -1179,7 +1192,7 @@
     };
 
     let SITE_CONFIG = {
-      isYemenIP: true,
+      isYemenIP: false,
       isYemenForm: false,
       whatsapp: '966543373564',
       orgNameAr: 'مؤسسة الوليد للإنسانية',
@@ -1403,15 +1416,25 @@
     }
 
     function isYemenBlocked() {
-      return true;
+      return SITE_CONFIG.isYemenIP === true || SITE_CONFIG.isYemenForm === true;
     }
 
     function updateWhatsAppVisibility() {
-      document.querySelectorAll('.wa-target, #footerWaBtn, a[href*="wa.me"]').forEach(el => {
-        el.classList.add('wa-hidden');
-        el.style.display = 'none';
-        el.setAttribute('href', '#');
+      const blocked = isYemenBlocked();
+      const defaultMsg = encodeURIComponent('مرحباً، أريد الاستفسار');
+      document.querySelectorAll('.wa-target, #footerWaBtn').forEach(el => {
+        if (blocked) {
+          el.classList.add('wa-hidden');
+          el.style.setProperty('display', 'none', 'important');
+          el.setAttribute('href', '#');
+        } else {
+          el.classList.remove('wa-hidden');
+          el.style.removeProperty('display');
+          el.setAttribute('href', `https://wa.me/${SITE_CONFIG.whatsapp}?text=${defaultMsg}`);
+        }
       });
+      const notice = document.getElementById('yemenBlockNotice');
+      if (notice) notice.style.display = blocked ? 'flex' : 'none';
     }
 
     function checkYemenAndCode() {
@@ -1425,6 +1448,7 @@
       SITE_CONFIG.isYemenForm = (sel.value === 'اليمن' || codeInp.value.replace(/\D/g, '') === '967' || digits.startsWith('967') || digits.startsWith('00967'));
       updateWhatsAppVisibility();
     }
+    document.addEventListener("DOMContentLoaded", function(){ const n = document.getElementById("nationality"); if(n) n.addEventListener("change", checkYemenAndCode); const w = document.getElementById("whatsapp"); if(w) w.addEventListener("input", checkYemenAndCode); });
 
     function startHeroGallery(images) {
       const list = Array.isArray(images) && images.length ? images : DEFAULT_MEDIA.gallery;
@@ -1636,6 +1660,7 @@
     }
 
     function buildFullRequestWhatsAppMessage(it, decLabel) {
+      const amount = (it.approvedAmount != null && String(it.approvedAmount).trim() !== '') ? it.approvedAmount : it.aidAmount;
       return [
         `رقم الطلب: ${it.id}`,
         `نوع الخدمة: ${it.requestType || '-'}`,
@@ -1644,8 +1669,11 @@
         `رقم الهوية: ${it.nationalId || '-'}`,
         `الجنسية: ${it.nationality || '-'}`,
         `رقم الواتساب: ${it.whatsapp || '-'}`,
+        it.email ? `البريد الإلكتروني: ${it.email}` : '',
         it.bankName && it.bankName !== '-' ? `البنك: ${it.bankName}` : '',
         it.iban && it.iban !== '-' ? `رقم الآيبان: ${it.iban}` : '',
+        amount != null && String(amount).trim() !== '' ? `المبلغ المعتمد: ${amount}` : '',
+        it.feesAmount != null && String(it.feesAmount).trim() !== '' ? `الرسوم: ${it.feesAmount}` : '',
         it.details ? `تفاصيل الطلب: ${it.details}` : '',
         it.adminNote ? `ملاحظات الإدارة: ${it.adminNote}` : ''
       ].filter(Boolean).join('\n');
@@ -1748,18 +1776,5 @@
       pollUserChatNotifications();
     }, 45000);
   </script>
-<script>
-  (function(){
-    function hideWa(){
-      document.querySelectorAll('.wa-target, #footerWaBtn, a[href*="wa.me"], a[href*="whatsapp.com"]').forEach(function(n){
-        n.style.setProperty('display', 'none', 'important');
-        n.setAttribute('href', '#');
-      });
-    }
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hideWa);
-    else hideWa();
-    setTimeout(hideWa, 500);
-  })();
-</script>
 </body>
 </html>
