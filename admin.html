@@ -140,7 +140,14 @@
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div><label class="text-xs font-bold">اسم المؤسسة (عربي)</label><input id="setOrgAr" class="w-full p-2 border rounded-xl" /></div>
         <div><label class="text-xs font-bold">Organization Name (English)</label><input id="setOrgEn" class="w-full p-2 border rounded-xl" /></div>
-        <div><label class="text-xs font-bold">رقم الواتساب</label><input id="setWa" class="w-full p-2 border rounded-xl" /></div>
+        <div>
+          <label class="text-xs font-bold">رقم واتساب التحويل عند الاستعلام (لغير اليمنيين)</label>
+          <input id="setWaTrack" class="w-full p-2 border rounded-xl" dir="ltr" placeholder="966573865018" />
+        </div>
+        <div>
+          <label class="text-xs font-bold">رقم واتساب الموقع / الفوتر (الإعدادات العامة)</label>
+          <input id="setWa" class="w-full p-2 border rounded-xl" dir="ltr" placeholder="966543373564" />
+        </div>
         <div><label class="text-xs font-bold">رقم الهاتف</label><input id="setPhone" class="w-full p-2 border rounded-xl" /></div>
         <div><label class="text-xs font-bold">رابط شعار الموقع (Logo URL)</label><input id="setLogo" class="w-full p-2 border rounded-xl" /></div>
         <div><label class="text-xs font-bold">رابط أيقونة الموقع (Favicon URL)</label><input id="setFavicon" class="w-full p-2 border rounded-xl" /></div>
@@ -757,6 +764,9 @@
       document.getElementById('setOrgAr').value = s.orgNameAr || 'مؤسسة الوليد للإنسانية';
       document.getElementById('setOrgEn').value = s.orgNameEn || 'Alwaleed Philanthropies';
       document.getElementById('setWa').value = s.whatsapp || '966543373564';
+      if (document.getElementById('setWaTrack')) {
+        document.getElementById('setWaTrack').value = s.whatsappTrack || s.trackWhatsapp || s.whatsapp || '966573865018';
+      }
       document.getElementById('setPhone').value = s.phone || '+966-11-211-0000';
       document.getElementById('setLogo').value = s.logoUrl || '';
       document.getElementById('setFavicon').value = s.faviconUrl || '';
@@ -932,6 +942,8 @@
           orgNameAr: document.getElementById('setOrgAr').value.trim(),
           orgNameEn: document.getElementById('setOrgEn').value.trim(),
           whatsapp: document.getElementById('setWa').value.trim(),
+          whatsappTrack: (document.getElementById('setWaTrack')?.value || document.getElementById('setWa').value || '').trim(),
+          trackWhatsapp: (document.getElementById('setWaTrack')?.value || document.getElementById('setWa').value || '').trim(),
           phone: document.getElementById('setPhone').value.trim(),
           logoUrl: document.getElementById('setLogo').value.trim(),
           faviconUrl: document.getElementById('setFavicon').value.trim(),
