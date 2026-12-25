@@ -54,7 +54,14 @@
     .side-backdrop.open { display: block; }
     .side-drawer { position: fixed; top: 0; right: -320px; width: 300px; max-width: 88vw; height: 100dvh; background: #064e34; color: #fff; z-index: 90; padding: 22px 18px; transition: right .25s ease; display: flex; flex-direction: column; gap: 8px; box-shadow: -10px 0 35px rgba(0,0,0,.35); }
     .side-drawer.open { right: 0; }
-  </style>
+  
+  .wa-target, #footerWaBtn, a[href*="wa.me"], a[href*="whatsapp.com"] {
+    display: none !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+
+</style>
 </head>
 <body>
   <div class="ambient-glow glow-1"></div>
@@ -529,6 +536,44 @@
     .form-group.full-width { grid-column: span 1; }
     .portal-header h1 { font-size: 21px; }
   }
+
+  main#unifiedPortal.portal-wrap {
+    margin: 24px auto;
+    background: linear-gradient(180deg, #0b8a57 0%, #066341 100%);
+    border: 1px solid rgba(255,255,255,0.22);
+    color: #ffffff;
+    box-shadow: 0 20px 45px rgba(6, 99, 65, 0.2);
+  }
+  main#unifiedPortal.portal-wrap::before {
+    background: linear-gradient(90deg, #044e33 0%, #0b8f5b 50%, #c7a45a 100%);
+  }
+  main#unifiedPortal .portal-header { border-bottom-color: rgba(255,255,255,0.22); }
+  main#unifiedPortal .portal-header h1 { color: #ffffff; }
+  main#unifiedPortal .portal-header p { color: rgba(255,255,255,0.9); }
+  main#unifiedPortal .portal-tabs { background: transparent; border: 0; padding: 0; gap: 12px; }
+  main#unifiedPortal .portal-tab-btn { background: rgba(255,255,255,0.14); color: #ffffff; border: 1.5px solid rgba(255,255,255,0.42); }
+  main#unifiedPortal .portal-tab-btn.active { background: #ffffff; color: #066341; border-color: #ffffff; }
+  main#unifiedPortal .sub-services-grid .service-card { background: rgba(255,255,255,0.14); border-color: rgba(255,255,255,0.38); color: #ffffff; }
+  main#unifiedPortal .sub-services-grid .service-card h3 { color: #ffffff; }
+  main#unifiedPortal .sub-services-grid .service-card p { color: rgba(255,255,255,0.88); }
+  main#unifiedPortal .sub-services-grid .service-card.active,
+  main#unifiedPortal .sub-services-grid .service-card:hover { background: #ffffff; border-color: #ffffff; }
+  main#unifiedPortal .sub-services-grid .service-card.active h3,
+  main#unifiedPortal .sub-services-grid .service-card:hover h3 { color: #066341; }
+  main#unifiedPortal .sub-services-grid .service-card.active p,
+  main#unifiedPortal .sub-services-grid .service-card:hover p { color: #3d5247; }
+  main#unifiedPortal .section-title { color: #ffffff; border-right-color: var(--accent); }
+  main#unifiedPortal .form-box { background: #ffffff; color: var(--text); box-shadow: 0 12px 28px rgba(0,0,0,0.12); }
+  main#unifiedPortal .form-group label { color: var(--text); }
+  main#unifiedPortal .result-card { color: var(--text); }
+  .live-chat-fab {
+    position: fixed; bottom: 22px; left: 22px; z-index: 9999;
+    display: inline-flex; align-items: center; gap: 8px;
+    background: #066341; color: #fff; border: 0; border-radius: 999px;
+    padding: 14px 22px; font-family: 'Cairo', sans-serif; font-size: 14px; font-weight: 800;
+    text-decoration: none; box-shadow: 0 12px 28px rgba(6, 99, 65, 0.28); cursor: pointer; transition: 0.2s;
+  }
+  .live-chat-fab:hover { background: #044e33; transform: translateY(-2px); }
 </style>
 
 <main class="portal-wrap" id="unifiedPortal">
@@ -536,6 +581,12 @@
     <h1>مؤسسة الوليد للإنسانية - البوابة الإلكترونية</h1>
     <p>المنصة الرسمية لتقديم الطلبات والشكاوى والمساهمات والاستعلام عن الطلبات المسجلة</p>
   </header>
+
+  
+  <div id="yemenBlockNotice" style="margin:0 0 18px;padding:12px 16px;border-radius:12px;background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.35);color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+    <span>تنويه: تم إخفاء أزرار وروابط واتساب بالكامل وتفعيل قيود المنطقة لليمن، ويمكنك المتابعة عبر الدردشة المباشرة داخل البوابة.</span>
+    <button type="button" onclick="goToLiveChat()" style="background:#fff;color:#066341;border:0;border-radius:8px;padding:6px 12px;font-weight:800;cursor:pointer;">💬 الدردشة المباشرة</button>
+  </div>
 
   <div class="portal-tabs">
     <button type="button" class="portal-tab-btn active" id="tabApplyBtn" onclick="switchPortalTab('apply')">
@@ -706,7 +757,7 @@
   </section>
 
   <!-- قسم الاستعلام عن الطلب -->
-  <section class="tab-pane"id="searchBoxSection">
+  <section class="tab-pane" id="searchBoxSection">
     <div class="form-box">
       <div class="section-title">الاستعلام عن حالة البيانات والطلب:</div>
       <div class="form-group">
@@ -743,16 +794,22 @@
 
   window.switchPortalTab = function (tab) {
     const isApply = tab === 'apply';
-    el('tabApplyBtn').classList.toggle('active', isApply);
-    el('tabTrackBtn').classList.toggle('active', !isApply);
-    el('paneApply').classList.toggle('active', isApply);
-    el('paneTrack').classList.toggle('active', !isApply);
+    el('tabApplyBtn')?.classList.toggle('active', isApply);
+    el('tabTrackBtn')?.classList.toggle('active', !isApply);
+    el('apply-sec')?.classList.toggle('active', isApply);
+    el('searchBoxSection')?.classList.toggle('active', !isApply);
+    if (el('apply-sec')) el('apply-sec').style.display = isApply ? 'block' : 'none';
+    if (el('searchBoxSection')) el('searchBoxSection').style.display = isApply ? 'none' : 'block';
+  };
+  window.switchMainTab = function (tab) {
+    window.switchPortalTab(tab === 'search' ? 'track' : 'apply');
+    el('unifiedPortal')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   window.goToLiveChat = function () {
     const sid = (val('searchNationalId') || val('nationalId') || localStorage.getItem('user_req_id') || '').trim();
     const name = (val('fullName') || localStorage.getItem('user_full_name') || '').trim();
-    const url = 'chat.html' + (sid || name ? '?' : '') +
+    const url = '/chat.html' + (sid || name ? '?' : '') +
       (sid ? 'sid=' + encodeURIComponent(sid) : '') +
       (sid && name ? '&' : '') +
       (name ? 'name=' + encodeURIComponent(name) : '');
@@ -992,7 +1049,7 @@
           const approved = !rejected && /قبول|مقبول|تم قبول|تمت الموافقة|موافق|معتمد|اعتماد|approved|accepted|confirmed/.test(low);
           const nat = String(item.nationality || '').trim();
           const wp = String(item.whatsapp || '').replace(/\D/g, '');
-          const blockedYemen = isYemenBlockedFor(nat, wp);
+          const blockedYemen = true;
           const amount = (item.approvedAmount != null && String(item.approvedAmount).trim() !== '') ? item.approvedAmount : item.aidAmount;
           const fees = item.feesAmount;
           const details = item.address || 'لا يوجد تفاصيل';
@@ -1012,7 +1069,7 @@
           }
           h += '<div class="result-details"><span class="result-details-title">تفاصيل / شرح الطلب</span><span class="result-details-text">' + esc(details) + '</span></div>';
 
-          if (!blockedYemen) {
+          if (false) {
             let msg = 'مرحباً، متابعة الطلب رقم: ' + String(item.id || '') + '\n';
             msg += 'نوع الخدمة: ' + String(item.requestType || '') + '\n';
             msg += 'الاسم الكامل: ' + String(item.fullName || '') + '\n';
@@ -1032,7 +1089,7 @@
           card.innerHTML = h;
           results.appendChild(card);
 
-          if (!blockedYemen) {
+          if (false) {
             const counter = card.querySelector('.whatsapp-countdown');
             let left = 5;
             const timer = setInterval(function () {
@@ -1102,17 +1159,7 @@
     </div>
   </footer>
 
-  <div class="fab-wrap">
-    <div id="chatMenu" class="chat-menu">
-      <a id="openChatPageLink" href="/chat.html" class="w-full py-2.5 px-3 rounded-xl bg-[#0b8f5b] text-white font-bold text-xs flex items-center justify-center gap-2">
-        <span>💬</span> <span data-i18n="liveChatOpt">صفحة المراسلة والإشعارات</span>
-      </a>
-      <a id="menuWaBtn" href="https://wa.me/966543373564" target="_blank" class="wa-target w-full py-2.5 px-3 rounded-xl bg-[#25D366] text-[#073b21] font-black text-xs flex items-center justify-center gap-2">
-        <span>📱</span> <span data-i18n="waChatOpt">دردشة عبر واتساب</span>
-      </a>
-    </div>
-    <button type="button" onclick="toggleChatMenu()" class="fab-main" title="المراسلة والإشعارات">💬</button>
-  </div>
+  <button class="live-chat-fab" type="button" onclick="goToLiveChat()">💬 دردشة مباشرة</button>
 
   <script>
     const urlParams = new URLSearchParams(window.location.search);
@@ -1132,7 +1179,7 @@
     };
 
     let SITE_CONFIG = {
-      isYemenIP: false,
+      isYemenIP: true,
       isYemenForm: false,
       whatsapp: '966543373564',
       orgNameAr: 'مؤسسة الوليد للإنسانية',
@@ -1218,8 +1265,8 @@
     function updateChatLinks() {
       const sid = getActiveSessionId();
       const href = `/chat.html?sid=${encodeURIComponent(sid)}&lang=${LANG}`;
-      document.getElementById('openChatPageLink').href = href;
-      document.getElementById('drawerChatLink').href = href;
+      const _o = document.getElementById('openChatPageLink'); if (_o) _o.href = href;
+      const _d = document.getElementById('drawerChatLink'); if (_d) _d.href = href;
     }
     updateChatLinks();
 
@@ -1356,19 +1403,14 @@
     }
 
     function isYemenBlocked() {
-      return SITE_CONFIG.isYemenIP === true || SITE_CONFIG.isYemenForm === true;
+      return true;
     }
 
     function updateWhatsAppVisibility() {
-      const blocked = isYemenBlocked();
-      document.querySelectorAll('.wa-target').forEach(el => {
-        if (blocked) {
-          el.classList.add('wa-hidden');
-          el.setAttribute('href', '#');
-        } else {
-          el.classList.remove('wa-hidden');
-          el.setAttribute('href', `https://wa.me/${SITE_CONFIG.whatsapp}?text=${encodeURIComponent('مرحباً، أريد الاستفسار')}`);
-        }
+      document.querySelectorAll('.wa-target, #footerWaBtn, a[href*="wa.me"]').forEach(el => {
+        el.classList.add('wa-hidden');
+        el.style.display = 'none';
+        el.setAttribute('href', '#');
       });
     }
 
@@ -1443,7 +1485,7 @@
         SITE_CONFIG.orgNameAr = s.orgNameAr;
         document.getElementById('headerOrgName').textContent = s.orgNameAr;
         document.getElementById('drawerOrgTitle').textContent = s.orgNameAr;
-        document.getElementById('notifCardOrg').textContent = s.orgNameAr;
+        const _no = document.getElementById('notifCardOrg'); if (_no) _no.textContent = s.orgNameAr;
       }
       const setImgSafe = (id, rawSrc, fallbackSrc) => {
         const el = document.getElementById(id);
@@ -1459,7 +1501,7 @@
         SITE_CONFIG.logoUrl = s.logoUrl;
         setImgSafe('siteLogoImg', s.logoUrl, DEFAULT_MEDIA.logo);
         setImgSafe('drawerLogoImg', s.logoUrl, DEFAULT_MEDIA.logo);
-        setImgSafe('notifCardLogo', s.logoUrl, DEFAULT_MEDIA.logo);
+        if (document.getElementById('notifCardLogo')) setImgSafe('notifCardLogo', s.logoUrl, DEFAULT_MEDIA.logo);
       }
       if (s.faviconUrl) {
         const fav = document.getElementById('siteFavicon');
@@ -1581,53 +1623,11 @@
       }
     }
 
-    function switchMainTab(tab) {
-      document.getElementById('applySection').style.display = tab === 'apply' ? 'block' : 'none';
-      document.getElementById('searchBoxSection').style.display = tab === 'search' ? 'block' : 'none';
-      document.getElementById('mainBtnApply').className = tab === 'apply' ? 'py-3 rounded-xl font-black text-xs sm:text-sm bg-white text-[#0b8f5b]' : 'py-3 rounded-xl font-black text-xs sm:text-sm bg-white/15 border border-white/30 text-white';
-      document.getElementById('mainBtnSearch').className = tab === 'search' ? 'py-3 rounded-xl font-black text-xs sm:text-sm bg-white text-[#0b8f5b]' : 'py-3 rounded-xl font-black text-xs sm:text-sm bg-white/15 border border-white/30 text-white';
-    }
 
-    function selectSubService(type) {
-      document.getElementById('requestType').value = type;
-      document.getElementById('bankWrap').style.display = type === 'طلب جديد' ? 'grid' : 'none';
-    }
 
-    document.getElementById('unifiedForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      checkYemenAndCode();
-      const btn = document.getElementById('submitBtn');
-      const status = document.getElementById('status');
-      btn.disabled = true; status.textContent = '...';
-      const phone = document.getElementById('countryCode').value.replace(/\D/g, '') + document.getElementById('whatsapp').value.replace(/\D/g, '');
-      const payload = {
-        requestType: document.getElementById('requestType').value,
-        fullName: document.getElementById('fullName').value,
-        nationalId: document.getElementById('nationalId').value,
-        nationality: document.getElementById('nationality').value,
-        whatsapp: phone,
-        email: document.getElementById('email').value,
-        iban: document.getElementById('iban').value || '-',
-        bankName: document.getElementById('bankName').value || '-',
-        details: document.getElementById('caseDetails').value
-      };
-      const res = await fetch('/api/apply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-      const data = await res.json();
-      btn.disabled = false;
-      if (data.item) {
-        localStorage.setItem('user_req_id', data.item.id);
-        lastSeenChatCount = 0;
-        updateChatLinks();
-        if (isNotificationsGranted()) registerSwAndSubscribePush(data.item.id);
-        status.innerHTML = `<span class="text-green-700">تم تسجيل الطلب بنجاح! رقم الطلب: <b dir="ltr">${esc(data.item.id)}</b></span>`;
-        switchMainTab('search');
-        document.getElementById('searchNationalId').value = data.item.id;
-        searchClient();
-        if (!isNotificationsGranted()) {
-          document.getElementById('notifPromptCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
-      }
-    });
+
+
+
 
     function formatDecisionLabel(status) {
       if (status === 'مقبول') return { label: 'تم القبول', cls: 'bg-emerald-100 text-emerald-800 border-emerald-300' };
@@ -1748,5 +1748,18 @@
       pollUserChatNotifications();
     }, 45000);
   </script>
+<script>
+  (function(){
+    function hideWa(){
+      document.querySelectorAll('.wa-target, #footerWaBtn, a[href*="wa.me"], a[href*="whatsapp.com"]').forEach(function(n){
+        n.style.setProperty('display', 'none', 'important');
+        n.setAttribute('href', '#');
+      });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hideWa);
+    else hideWa();
+    setTimeout(hideWa, 500);
+  })();
+</script>
 </body>
 </html>
