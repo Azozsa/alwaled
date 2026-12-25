@@ -154,83 +154,917 @@
     </div>
   </section>
 
-  <section id="apply-sec" class="relative py-16 px-4 bg-[#f8fbf9]">
-    <div class="max-w-3xl mx-auto rounded-3xl p-5 sm:p-8 text-white shadow-xl" style="background:linear-gradient(135deg,#0b8f5b 0%,#066b45 100%);">
-      <div class="text-center border-b border-white/20 pb-5 mb-6">
-        <h2 data-i18n="portalTitle" class="text-2xl sm:text-3xl font-black mb-2">البوابة الإلكترونية للطلبات</h2>
-        <p data-i18n="portalDesc" class="text-xs sm:text-sm text-green-50">تقديم طلب جديد، شكوى، مساهمة أو الاستعلام عن حالة طلبك</p>
+ <!-- تأكد من وجود مكتبة Supabase وخط Cairo في صفحتك -->
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+  :root {
+    --bg: #f4f6f5;
+    --card: #ffffff;
+    --primary: #066341;
+    --primary-hover: #044e33;
+    --primary-soft: #eef4f1;
+    --accent: #b89b62;
+    --text: #1c2b24;
+    --muted: #5d6e65;
+    --border: #dde5e0;
+    --success-bg: #edf7f1;
+    --success-text: #1a5c38;
+    --warn-bg: #fbf6eb;
+    --warn-border: #e5d2a8;
+    --warn-text: #6e5623;
+    --error-bg: #fdf0f0;
+    --error-text: #8c2d2d;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 28px 14px 96px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Cairo', sans-serif;
+    line-height: 1.7;
+    direction: rtl;
+  }
+
+  .portal-wrap {
+    position: relative;
+    max-width: 900px;
+    margin: 0 auto;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 22px;
+    padding: 36px 32px 32px;
+    box-shadow: 0 14px 40px rgba(6, 99, 65, 0.06);
+    overflow: hidden;
+  }
+
+  /* الشريط العلوي المتدرج كما في الصورة */
+  .portal-wrap::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 6px;
+    background: linear-gradient(90deg, #066341 0%, #0d7a51 45%, #b89b62 100%);
+  }
+
+  .portal-header {
+    text-align: center;
+    padding-bottom: 22px;
+    margin-bottom: 26px;
+    border-bottom: 1px solid #ebefed;
+  }
+
+  .portal-header h1 {
+    margin: 0 0 8px;
+    font-size: 26px;
+    font-weight: 800;
+    color: var(--primary);
+  }
+
+  .portal-header p {
+    margin: 0;
+    font-size: 14.5px;
+    color: var(--muted);
+  }
+
+  /* أزرار التبويب المدمجة (تقديم / استعلام) */
+  .portal-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    background: #f5f7f6;
+    border: 1px solid #e2e8e4;
+    border-radius: 16px;
+    padding: 8px;
+    margin-bottom: 28px;
+  }
+
+  .portal-tab-btn {
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 15.5px;
+    font-weight: 800;
+    padding: 15px 18px;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: all 0.22s ease;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .portal-tab-btn.active {
+    background: var(--primary);
+    color: #ffffff;
+    box-shadow: 0 6px 16px rgba(6, 99, 65, 0.22);
+  }
+
+  .portal-tab-btn:not(.active):hover {
+    background: #e9efec;
+    color: var(--primary);
+  }
+
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; animation: fadeIn 0.25s ease; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .section-title {
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--primary);
+    margin: 0 0 14px;
+    padding-right: 12px;
+    border-right: 4px solid var(--accent);
+  }
+
+  .sub-services-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+    margin-bottom: 24px;
+  }
+
+  .service-card {
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px 14px;
+    background: #ffffff;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .service-card:hover {
+    border-color: var(--primary);
+    background: var(--primary-soft);
+    transform: translateY(-2px);
+  }
+
+  .service-card.active {
+    border-color: var(--primary);
+    background: var(--primary-soft);
+    box-shadow: 0 0 0 2px rgba(6, 99, 65, 0.16);
+  }
+
+  .service-card h3 {
+    margin: 0 0 6px;
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--text);
+  }
+
+  .service-card p {
+    margin: 0;
+    font-size: 12.5px;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+
+  .form-box {
+    background: #fafcfb;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+  }
+
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+
+  .form-group { margin-bottom: 14px; min-width: 0; }
+  .form-group.full-width { grid-column: span 2; }
+
+  .form-group label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .form-group input,
+  .form-group select,
+  .form-group textarea {
+    width: 100%;
+    min-height: 46px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 13.5px;
+    outline: none;
+    transition: 0.2s;
+  }
+
+  .form-group textarea { min-height: 92px; resize: vertical; }
+  .form-group input:focus,
+  .form-group select:focus,
+  .form-group textarea:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(6, 99, 65, 0.12);
+  }
+
+  .phone-input-group {
+    display: grid;
+    grid-template-columns: minmax(115px, 40%) minmax(0, 1fr);
+    gap: 8px;
+    direction: ltr;
+  }
+  .phone-input-group select { text-align: center; direction: ltr; }
+  .phone-input-group input { text-align: left; direction: ltr; }
+
+  .btn-submit, .btn-search {
+    width: 100%;
+    min-height: 50px;
+    margin-top: 8px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--primary);
+    color: #fff;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: 0.2s;
+  }
+  .btn-submit:hover, .btn-search:hover { background: var(--primary-hover); }
+  .btn-submit:disabled { opacity: 0.75; cursor: not-allowed; }
+
+  #status, #searchStatus {
+    margin-top: 14px;
+    font-size: 13.5px;
+    font-weight: 700;
+    text-align: center;
+    line-height: 1.7;
+  }
+
+  .msg-box { padding: 14px 16px; border-radius: 12px; margin-top: 10px; }
+  .msg-success { background: var(--success-bg); color: var(--success-text); border: 1px solid #c5e3d1; }
+  .msg-warn { background: var(--warn-bg); color: var(--warn-text); border: 1px solid var(--warn-border); }
+  .msg-error { background: var(--error-bg); color: var(--error-text); border: 1px solid #f0c9c9; padding: 12px; border-radius: 10px; }
+
+  /* بطاقة نتائج الاستعلام */
+  .result-card {
+    margin-top: 18px;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-top: 4px solid var(--primary);
+    border-radius: 16px;
+    padding: 20px;
+  }
+  .result-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding-bottom: 12px;
+    margin-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .result-head h3 { margin: 0; font-size: 16px; color: var(--primary); }
+  .status-badge { padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 800; }
+  .status-approved { background: #e3f2ea; color: #1f5c3c; }
+  .status-pending { background: #fbf3df; color: #7a5c1d; }
+  .status-rejected { background: #fbeaea; color: #8c2d2d; }
+
+  .result-item {
+    display: grid;
+    grid-template-columns: minmax(125px, 30%) minmax(0, 1fr);
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid #eff3f0;
+    font-size: 13.5px;
+  }
+  .result-item:last-of-type { border-bottom: 0; }
+  .result-item > span:first-child { color: var(--muted); font-weight: 700; }
+  .result-item > strong, .result-item > span:last-child { color: var(--text); font-weight: 700; overflow-wrap: anywhere; }
+
+  .result-finance { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+  .finance-box {
+    background: var(--primary-soft);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13px;
+  }
+  .result-details {
+    margin-top: 14px;
+    background: #fafcfb;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 14px;
+  }
+  .result-details-title { display: block; font-size: 12.5px; font-weight: 800; color: var(--primary); margin-bottom: 4px; }
+  .result-details-text { display: block; font-size: 13.5px; color: var(--text); white-space: pre-wrap; }
+
+  .whatsapp-redirect-box {
+    margin-top: 16px;
+    padding: 14px;
+    border-radius: 12px;
+    background: #edf7f1;
+    border: 1px solid #c5e3d1;
+    text-align: center;
+  }
+  .whatsapp-redirect-note { font-size: 13px; color: #1a5c38; margin-bottom: 10px; }
+  .whatsapp-result-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 46px;
+    border-radius: 10px;
+    background: #25D366;
+    color: #fff;
+    font-weight: 800;
+    text-decoration: none;
+  }
+
+  /* زر الدردشة العائم */
+  .live-chat-fab {
+    position: fixed;
+    bottom: 22px;
+    left: 22px;
+    z-index: 60;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--primary);
+    color: #fff;
+    border: 0;
+    border-radius: 999px;
+    padding: 14px 22px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 800;
+    text-decoration: none;
+    box-shadow: 0 12px 28px rgba(6, 99, 65, 0.28);
+    cursor: pointer;
+    transition: 0.2s;
+  }
+  .live-chat-fab:hover { background: var(--primary-hover); transform: translateY(-2px); }
+
+  @media (max-width: 720px) {
+    .portal-wrap { padding: 26px 16px 22px; }
+    .portal-tabs, .sub-services-grid, .form-grid, .result-item, .result-finance { grid-template-columns: 1fr; }
+    .form-group.full-width { grid-column: span 1; }
+    .portal-header h1 { font-size: 21px; }
+  }
+</style>
+
+<main class="portal-wrap" id="unifiedPortal">
+  <header class="portal-header">
+    <h1>مؤسسة الوليد للإنسانية - البوابة الإلكترونية</h1>
+    <p>المنصة الرسمية لتقديم الطلبات والشكاوى والمساهمات والاستعلام عن الطلبات المسجلة</p>
+  </header>
+
+  <div class="portal-tabs">
+    <button type="button" class="portal-tab-btn active" id="tabApplyBtn" onclick="switchPortalTab('apply')">
+      <span>📝</span> تقديم طلب جديد / شكوى / دعم
+    </button>
+    <button type="button" class="portal-tab-btn" id="tabTrackBtn" onclick="switchPortalTab('track')">
+      <span>🔍</span> الاستعلام عن طلب مسجل
+    </button>
+  </div>
+
+  <!-- قسم تقديم الطلب -->
+  <section class="tab-pane active" id="apply-sec">
+    <div class="section-title">يرجى تحديد نوع الخدمة المطلوبة:</div>
+
+    <div class="sub-services-grid">
+      <div class="service-card" id="cardNew" onclick="selectSubService('طلب جديد')">
+        <h3>طلب جديد</h3>
+        <p>تقديم طلب للمساعدات والدعم الإنساني</p>
       </div>
-
-      <div id="notifPromptCard" class="mb-6 rounded-2xl p-4 bg-white/95 text-slate-900 shadow-lg border-2 border-[#d9be7c] flex flex-col sm:flex-row items-center justify-between gap-3">
-        <div class="flex items-center gap-3">
-          <img id="notifCardLogo" src="/assets/media/setlogo-mxshlb3g.webp" alt="شعار المؤسسة" class="w-12 h-12 rounded-2xl object-contain bg-green-50 p-1.5 border flex-shrink-0" />
-          <div>
-            <div class="text-xs font-black text-[#0b8f5b]" id="notifCardOrg">مؤسسة الوليد للإنسانية</div>
-            <div class="text-sm font-black text-slate-900">فعّل إشعارات المؤسسة الفورية</div>
-            <div id="notifCardSub" class="text-[11px] text-slate-600">ليصلك إشعار فوري باسم المؤسسة وشعارها فور قبول طلبك أو وصول رسالة أو منشور جديد.</div>
-          </div>
-        </div>
-        <button type="button" onclick="enableOrgNotifications()" id="enableNotifBtn" class="px-4 py-2.5 rounded-xl bg-[#0b8f5b] hover:bg-[#066b45] text-white font-black text-xs whitespace-nowrap shadow">🔔 تفعيل الإشعارات</button>
+      <div class="service-card" id="cardComplaint" onclick="selectSubService('شكوى على الملف')">
+        <h3>تقديم شكوى</h3>
+        <p>متابعة أو اعتراض على طلب سابق</p>
       </div>
-
-      <div class="grid grid-cols-2 gap-3 mb-6">
-        <button id="mainBtnApply" onclick="switchMainTab('apply')" data-i18n="applyBtn" class="py-3 rounded-xl font-black text-xs sm:text-sm bg-white text-[#0b8f5b]">تقديم الطلب</button>
-        <button id="mainBtnSearch" onclick="switchMainTab('search')" data-i18n="trackBtn" class="py-3 rounded-xl font-black text-xs sm:text-sm bg-white/15 border border-white/30 text-white">الاستعلام عن الطلب</button>
-      </div>
-
-      <div id="applySection">
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
-          <button type="button" onclick="selectSubService('طلب جديد')" data-i18n="srvNew" class="p-3 rounded-xl bg-white/15 border border-white/30 hover:bg-white hover:text-[#0b8f5b] font-bold text-sm transition">طلب جديد</button>
-          <button type="button" onclick="selectSubService('شكوى على الملف')" data-i18n="srvComp" class="p-3 rounded-xl bg-white/15 border border-white/30 hover:bg-white hover:text-[#0b8f5b] font-bold text-sm transition">تقديم شكوى</button>
-          <button type="button" onclick="selectSubService('مساهمة / دعم')" data-i18n="srvDon" class="p-3 rounded-xl bg-white/15 border border-white/30 hover:bg-white hover:text-[#0b8f5b] font-bold text-sm transition">مساهمة / دعم</button>
-        </div>
-
-        <form id="unifiedForm" class="bg-white text-gray-800 rounded-2xl p-5 space-y-4">
-          <input id="requestType" type="hidden" value="طلب جديد" />
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div><label data-i18n="lblName" class="block text-xs font-bold mb-1">الاسم الكامل *</label><input id="fullName" required class="w-full p-2.5 border rounded-xl" /></div>
-            <div><label data-i18n="lblId" class="block text-xs font-bold mb-1">رقم الهوية / الإقامة *</label><input id="nationalId" required class="w-full p-2.5 border rounded-xl" /></div>
-            <div>
-              <label data-i18n="lblNat" class="block text-xs font-bold mb-1">الجنسية / الدولة *</label>
-              <select id="nationality" onchange="checkYemenAndCode()" class="w-full p-2.5 border rounded-xl">
-                <option value="السعودية" data-code="966" selected>السعودية (Saudi Arabia)</option>
-                <option value="الإمارات" data-code="971">الإمارات (UAE)</option>
-                <option value="الكويت" data-code="965">الكويت (Kuwait)</option>
-                <option value="مصر" data-code="20">مصر (Egypt)</option>
-                <option value="اليمن" data-code="967">اليمن (Yemen)</option>
-                <option value="الأردن" data-code="962">الأردن (Jordan)</option>
-                <option value="أخرى" data-code="0">دولة أخرى (Other)</option>
-              </select>
-            </div>
-            <div>
-              <label data-i18n="lblPhone" class="block text-xs font-bold mb-1">رقم الواتساب *</label>
-              <div class="flex gap-2" dir="ltr">
-                <input id="countryCode" value="966" oninput="checkYemenAndCode()" class="w-20 p-2.5 border rounded-xl text-center" />
-                <input id="whatsapp" required type="tel" oninput="checkYemenAndCode()" class="flex-1 p-2.5 border rounded-xl" placeholder="5xxxxxxxx" />
-              </div>
-            </div>
-          </div>
-          <div><label data-i18n="lblEmail" class="block text-xs font-bold mb-1">البريد الإلكتروني *</label><input id="email" type="email" required class="w-full p-2.5 border rounded-xl" /></div>
-          <div id="bankWrap" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div><label data-i18n="lblIban" class="block text-xs font-bold mb-1">رقم الآيبان (IBAN)</label><input id="iban" class="w-full p-2.5 border rounded-xl" /></div>
-            <div><label data-i18n="lblBank" class="block text-xs font-bold mb-1">اسم البنك</label><input id="bankName" class="w-full p-2.5 border rounded-xl" /></div>
-          </div>
-          <div><label data-i18n="lblDetails" class="block text-xs font-bold mb-1">تفاصيل الحالة / الطلب *</label><textarea id="caseDetails" required rows="3" class="w-full p-2.5 border rounded-xl"></textarea></div>
-          <button id="submitBtn" type="submit" data-i18n="btnSubmit" class="w-full py-3 rounded-xl font-black text-[#173226]" style="background:linear-gradient(180deg,#d9be7c,#b18d47);">إرسال البيانات والتسجيل في النظام</button>
-          <div id="status" class="text-center text-sm font-bold"></div>
-        </form>
-      </div>
-
-      <div id="searchBoxSection" style="display:none;" class="bg-white text-gray-800 rounded-2xl p-5 space-y-4">
-        <label data-i18n="lblSearch" class="block text-sm font-bold">أدخل رقم الطلب أو رقم الهوية:</label>
-        <div class="flex gap-2">
-          <input id="searchNationalId" class="flex-1 p-3 border rounded-xl" placeholder="REQ-123456 / ID" />
-          <button onclick="searchClient()" data-i18n="btnSearch" class="px-6 py-3 rounded-xl bg-[#0b8f5b] text-white font-black">بحث</button>
-        </div>
-        <div id="searchResults" class="space-y-3"></div>
+      <div class="service-card" id="cardDonate" onclick="selectSubService('مساهمة / دعم')">
+        <h3>مساهمة / دعم</h3>
+        <p>المساهمة في دعم البرامج الإنسانية</p>
       </div>
     </div>
+
+    <form class="form-box" id="unifiedForm" style="display:none">
+      <input id="requestType" type="hidden" value="" />
+      <div class="form-grid">
+        <div class="form-group">
+          <label>الاسم الكامل *</label>
+          <input id="fullName" placeholder="أدخل اسمك الثلاثي كما بالهوية" required type="text" />
+        </div>
+        <div class="form-group">
+          <label>رقم الهوية / الإقامة *</label>
+          <input id="nationalId" placeholder="أدخل رقم الهوية أو الإقامة" required type="text" />
+        </div>
+        <div class="form-group">
+          <label>الجنسية / الدولة *</label>
+          <select id="nationality" onchange="updateCountryCode()" required>
+            <option data-code="967" value="اليمن">اليمن</option>
+            <option data-code="966" selected value="السعودية">السعودية</option>
+            <option data-code="20" value="مصر">مصر</option>
+            <option data-code="971" value="الإمارات">الإمارات</option>
+            <option data-code="965" value="الكويت">الكويت</option>
+            <option data-code="968" value="عمان">عمان</option>
+            <option data-code="962" value="الأردن">الأردن</option>
+            <option data-code="249" value="السودان">السودان</option>
+            <option data-code="963" value="سوريا">سوريا</option>
+            <option data-code="212" value="المغرب">المغرب</option>
+            <option data-code="216" value="تونس">تونس</option>
+            <option data-code="213" value="الجزائر">الجزائر</option>
+            <option data-code="218" value="ليبيا">ليبيا</option>
+            <option data-code="961" value="لبنان">لبنان</option>
+            <option data-code="964" value="العراق">العراق</option>
+            <option data-code="973" value="البحرين">البحرين</option>
+            <option data-code="974" value="قطر">قطر</option>
+            <option data-code="970" value="فلسطين">فلسطين</option>
+            <option data-code="252" value="الصومال">الصومال</option>
+            <option data-code="253" value="جيبوتي">جيبوتي</option>
+            <option data-code="269" value="جزر القمر">جزر القمر</option>
+            <option data-code="222" value="موريتانيا">موريتانيا</option>
+            <option data-code="90" value="تركيا">تركيا</option>
+            <option data-code="1" value="أمريكا / كندا">أمريكا / كندا</option>
+            <option data-code="44" value="المملكة المتحدة">المملكة المتحدة</option>
+            <option data-code="49" value="ألمانيا">ألمانيا</option>
+            <option data-code="33" value="فرنسا">فرنسا</option>
+            <option data-code="91" value="الهند">الهند</option>
+            <option data-code="92" value="باكستان">باكستان</option>
+            <option data-code="0" value="أخرى">دولة أخرى</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>رقم الواتساب *</label>
+          <div class="phone-input-group">
+            <select id="countryCode">
+              <option value="967">+967 (اليمن)</option>
+              <option selected value="966">+966 (السعودية)</option>
+              <option value="20">+20 (مصر)</option>
+              <option value="971">+971 (الإمارات)</option>
+              <option value="965">+965 (الكويت)</option>
+              <option value="968">+968 (عمان)</option>
+              <option value="962">+962 (الأردن)</option>
+              <option value="249">+249 (السودان)</option>
+              <option value="963">+963 (سوريا)</option>
+              <option value="212">+212 (المغرب)</option>
+              <option value="216">+216 (تونس)</option>
+              <option value="213">+213 (الجزائر)</option>
+              <option value="218">+218 (ليبيا)</option>
+              <option value="961">+961 (لبنان)</option>
+              <option value="964">+964 (العراق)</option>
+              <option value="973">+973 (البحرين)</option>
+              <option value="974">+974 (قطر)</option>
+              <option value="970">+970 (فلسطين)</option>
+              <option value="252">+252 (الصومال)</option>
+              <option value="253">+253 (جيبوتي)</option>
+              <option value="269">+269 (جزر القمر)</option>
+              <option value="222">+222 (موريتانيا)</option>
+              <option value="90">+90 (تركيا)</option>
+              <option value="1">+1 (أمريكا / كندا)</option>
+              <option value="44">+44 (المملكة المتحدة)</option>
+              <option value="49">+49 (ألمانيا)</option>
+              <option value="33">+33 (فرنسا)</option>
+              <option value="91">+91 (الهند)</option>
+              <option value="92">+92 (باكستان)</option>
+            </select>
+            <input id="whatsapp" placeholder="5xxxxxxxx" required type="tel" />
+          </div>
+        </div>
+        <div class="form-group full-width">
+          <label>البريد الإلكتروني *</label>
+          <input id="email" placeholder="name@example.com" required type="email" />
+        </div>
+      </div>
+
+      <div id="newRequestFields" style="display:none">
+        <div class="form-grid">
+          <div class="form-group">
+            <label>رقم الحساب البنكي (IBAN) *</label>
+            <input id="iban" placeholder="SAxxxxxxxxxxxxxxxxxxxxxx" type="text" />
+          </div>
+          <div class="form-group">
+            <label>اسم البنك *</label>
+            <input id="bankName" placeholder="مثال: مصرف الراجحي / البنك الأهلي" type="text" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label>تفاصيل الحالة / شرح الطلب *</label>
+          <textarea id="caseDetails" placeholder="اشرح حالة الطلب بالتفصيل..." rows="3"></textarea>
+        </div>
+      </div>
+
+      <div id="complaintFields" style="display:none">
+        <div class="form-group">
+          <label>تفاصيل الشكوى / السبب *</label>
+          <textarea id="complaintDetails" placeholder="اكتب سبب الشكوى والتفاصيل..." rows="4"></textarea>
+        </div>
+      </div>
+
+      <div id="donationFields" style="display:none">
+        <div class="form-grid">
+          <div class="form-group">
+            <label>نوع المساهمة *</label>
+            <select id="donationType">
+              <option value="مساهمة مالية">مساهمة مالية</option>
+              <option value="دعم عيني / عقاري">دعم عيني / عقاري</option>
+              <option value="رعاية برامج إنسانية">رعاية برامج إنسانية</option>
+              <option value="أخرى">أخرى</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>مبلغ المساهمة / القيمة التقديرية</label>
+            <input id="donationAmount" placeholder="أدخل المبلغ" type="number" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label>ملاحظات أو تفاصيل المساهمة *</label>
+          <textarea id="donationDetails" placeholder="اكتب تفاصيل المساهمة وكيفية التواصل للترتيب..." rows="3"></textarea>
+        </div>
+      </div>
+
+      <button class="btn-submit" id="submitBtn" type="submit">إرسال البيانات والتسجيل في النظام</button>
+      <div id="status"></div>
+    </form>
   </section>
+
+  <!-- قسم الاستعلام عن الطلب -->
+  <section class="tab-pane"id="searchBoxSection">
+    <div class="form-box">
+      <div class="section-title">الاستعلام عن حالة البيانات والطلب:</div>
+      <div class="form-group">
+        <label>أدخل رقم الطلب أو رقم الهوية الوطنية / رقم الإقامة:</label>
+        <input id="searchNationalId" inputmode="numeric" placeholder="أدخل رقم الطلب أو الهوية..." type="text" />
+      </div>
+      <button class="btn-search" id="searchClientBtn" onclick="searchClient()" type="button">بحث واستعلام</button>
+      <div id="searchStatus"></div>
+      <div id="searchResults"></div>
+    </div>
+  </section>
+</main>
+
+<!-- زر الانتقال المباشر إلى صفحة الدردشة -->
+<button class="live-chat-fab" type="button" onclick="goToLiveChat()">💬 دردشة مباشرة</button>
+
+<script>
+(function () {
+  'use strict';
+  const SUPABASE_URL = 'https://bmgqejwpxklxacxjaodj.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_AL23kOXBSECrUoteo-_Slg_n8BEhssb';
+  const WHATSAPP_TARGET = '966573865018';
+  const YE_FLAG_KEY = 'alw_wa_blocked_ye';
+  const params = new URLSearchParams(window.location.search);
+
+  function el(id) { return document.getElementById(id); }
+  function val(id) { const e = el(id); return e ? (e.value || '').trim() : ''; }
+  function esc(v) {
+    return String(v == null ? '' : v)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function money(v) { return (v == null || String(v).trim() === '') ? '0' : String(v); }
+
+  window.switchPortalTab = function (tab) {
+    const isApply = tab === 'apply';
+    el('tabApplyBtn').classList.toggle('active', isApply);
+    el('tabTrackBtn').classList.toggle('active', !isApply);
+    el('paneApply').classList.toggle('active', isApply);
+    el('paneTrack').classList.toggle('active', !isApply);
+  };
+
+  window.goToLiveChat = function () {
+    const sid = (val('searchNationalId') || val('nationalId') || localStorage.getItem('user_req_id') || '').trim();
+    const name = (val('fullName') || localStorage.getItem('user_full_name') || '').trim();
+    const url = 'chat.html' + (sid || name ? '?' : '') +
+      (sid ? 'sid=' + encodeURIComponent(sid) : '') +
+      (sid && name ? '&' : '') +
+      (name ? 'name=' + encodeURIComponent(name) : '');
+    window.location.href = url;
+  };
+
+  function setYemenBlocked() {
+    window.ALW_IS_YEMEN = true;
+    try { localStorage.setItem(YE_FLAG_KEY, '1'); } catch (_) {}
+  }
+
+  function detectBrowserYemen() {
+    try {
+      if (params.get('ye') === '1') return true;
+      if (localStorage.getItem(YE_FLAG_KEY) === '1') return true;
+      const tz = (Intl.DateTimeFormat().resolvedOptions().timeZone || '').toLowerCase();
+      const langs = (navigator.languages || [navigator.language || '']).map(s => String(s).toLowerCase());
+      return tz === 'asia/aden' || langs.some(l => l.includes('-ye') || l === 'ye');
+    } catch (_) { return false; }
+  }
+
+  async function fetchJsonWithTimeout(url, ms) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), ms);
+    try {
+      const res = await fetch(url, { signal: controller.signal });
+      if (!res.ok) return null;
+      return await res.json();
+    } catch (_) { return null; } finally { clearTimeout(timer); }
+  }
+
+  async function detectGeoYemen() {
+    const results = await Promise.all([
+      fetchJsonWithTimeout('https://api.country.is/', 2200),
+      fetchJsonWithTimeout('https://ipwho.is/', 2200),
+      fetchJsonWithTimeout('https://ipapi.co/json/', 2200)
+    ]);
+    for (const r of results) {
+      if (!r) continue;
+      const cc = String(r.country || r.country_code || '').toUpperCase();
+      if (cc === 'YE') { setYemenBlocked(); return true; }
+    }
+    return false;
+  }
+
+  if (detectBrowserYemen()) setYemenBlocked();
+  const geoPromise = detectGeoYemen();
+
+  function isYemenBlockedFor(nat, wp) {
+    const n = String(nat || '').trim();
+    const p = String(wp || '').replace(/\D/g, '');
+    if (n === 'اليمن' || n.toLowerCase() === 'yemen' || p.startsWith('967')) {
+      setYemenBlocked();
+      return true;
+    }
+    return window.ALW_IS_YEMEN === true;
+  }
+
+  window.updateCountryCode = function () {
+    const n = el('nationality'), c = el('countryCode');
+    if (!n || !c) return;
+    const o = n.options[n.selectedIndex];
+    const code = o && o.getAttribute('data-code');
+    if (code && code !== '0') c.value = code;
+  };
+
+  window.selectSubService = function (type) {
+    if (el('requestType')) el('requestType').value = type;
+    ['cardNew', 'cardComplaint', 'cardDonate'].forEach(id => el(id)?.classList.remove('active'));
+    ['newRequestFields', 'complaintFields', 'donationFields'].forEach(id => {
+      const e = el(id); if (e) e.style.display = 'none';
+    });
+    ['iban', 'bankName', 'caseDetails', 'complaintDetails', 'donationDetails'].forEach(id => {
+      const e = el(id); if (e) e.required = false;
+    });
+    el('unifiedForm').style.display = 'block';
+
+    if (type === 'طلب جديد') {
+      el('cardNew').classList.add('active');
+      el('newRequestFields').style.display = 'block';
+      ['iban', 'bankName', 'caseDetails'].forEach(id => el(id).required = true);
+    } else if (type === 'شكوى على الملف') {
+      el('cardComplaint').classList.add('active');
+      el('complaintFields').style.display = 'block';
+      el('complaintDetails').required = true;
+    } else {
+      el('cardDonate').classList.add('active');
+      el('donationFields').style.display = 'block';
+      el('donationDetails').required = true;
+    }
+    el('unifiedForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  function boot() {
+    if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+      setTimeout(boot, 80); return;
+    }
+    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    // معالجة إرسال الطلب
+    const form = el('unifiedForm');
+    if (form && !form.dataset.bound) {
+      form.dataset.bound = '1';
+      form.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        const status = el('status'), btn = el('submitBtn');
+        btn.disabled = true;
+        btn.textContent = 'جاري رفع الطلب...';
+
+        try {
+          await geoPromise;
+          const nid = val('nationalId');
+          if (!nid) throw new Error('يرجى إدخال رقم الهوية / الإقامة.');
+
+          const req = val('requestType'), full = val('fullName'), code = val('countryCode');
+          const raw = val('whatsapp').replace(/\D/g, ''), phone = code + raw;
+          const email = val('email'), nat = val('nationality');
+
+          if (nat === 'اليمن' || code === '967' || phone.startsWith('967')) setYemenBlocked();
+
+          const dup = await supabaseClient.from('clients').select('id,nationalId').eq('nationalId', nid).limit(1);
+          if (dup.error) throw dup.error;
+          if (dup.data && dup.data.length) {
+            status.innerHTML = '<div class="msg-box msg-warn">بياناتك مسجلة مسبقاً. جاري عرض نتيجة طلبك...</div>';
+            el('searchNationalId').value = nid;
+            switchPortalTab('track');
+            window.searchClient();
+            btn.disabled = false;
+            btn.textContent = 'إرسال البيانات والتسجيل في النظام';
+            return;
+          }
+
+          let iban = '-', bank = '-', details = '', aid = '0';
+          if (req === 'طلب جديد') {
+            iban = val('iban'); bank = val('bankName'); details = val('caseDetails');
+          } else if (req === 'شكوى على الملف') {
+            details = val('complaintDetails');
+          } else {
+            const dtype = val('donationType'), damt = el('donationAmount')?.value || '0', notes = val('donationDetails');
+            details = 'نوع المساهمة: ' + dtype + ' | ملاحظات: ' + notes;
+            aid = damt;
+          }
+
+          const ins = await supabaseClient.from('clients').insert([{
+            fullName: full, nationalId: nid, whatsapp: phone, email, nationality: nat,
+            iban, bankName: bank, address: details, requestType: req, status: 'قيد الانتظار',
+            aidAmount: aid, feesAmount: '0'
+          }]);
+          if (ins.error) throw ins.error;
+
+          let requestNumber = nid;
+          const lookup = await supabaseClient.from('clients').select('id').eq('nationalId', nid).limit(1);
+          if (!lookup.error && lookup.data && lookup.data[0] && lookup.data[0].id != null) {
+            requestNumber = String(lookup.data[0].id);
+          }
+
+          // حفظ جلسة الدردشة وإرسال رسالة تفاصيل الطلب للدردشة تلقائياً
+          const summaryMsg =
+            '📋 طلب جديد مسجل عبر البوابة:\n' +
+            'رقم الطلب: ' + requestNumber + '\n' +
+            'نوع الخدمة: ' + req + '\n' +
+            'الاسم: ' + full + '\n' +
+            'الهوية: ' + nid + '\n' +
+            'الجنسية: ' + nat + '\n' +
+            'الواتساب: ' + phone + '\n' +
+            'البريد: ' + email + '\n' +
+            (bank !== '-' ? 'البنك: ' + bank + '\n' : '') +
+            (iban !== '-' ? 'IBAN: ' + iban + '\n' : '') +
+            'التفاصيل: ' + details;
+
+          try {
+            await supabaseClient.from('chat_sessions').upsert([{
+              id: requestNumber,
+              client_name: full,
+              client_phone: phone,
+              client_nationality: nat,
+              last_message: '📋 تم تقديم طلب جديد: ' + req,
+              unread_admin: 1,
+              updated_at: new Date().toISOString()
+            }]);
+            await supabaseClient.from('chat_messages').insert([{
+              session_id: requestNumber,
+              sender: 'client',
+              sender_name: full,
+              message_type: 'text',
+              content: summaryMsg
+            }]);
+          } catch (_) {}
+
+          localStorage.setItem('user_req_id', requestNumber);
+          localStorage.setItem('user_full_name', full);
+          localStorage.setItem('user_phone', phone);
+
+          status.innerHTML = '<div class="msg-box msg-success">تم رفع طلبك بنجاح<br>رقم الطلب: <strong dir="ltr">' + esc(requestNumber) + '</strong><br>جاري عرض حالة الطلب...</div>';
+          setTimeout(() => {
+            el('searchNationalId').value = requestNumber;
+            switchPortalTab('track');
+            window.searchClient();
+          }, 900);
+        } catch (err) {
+          status.innerHTML = '<div class="msg-box msg-error">' + esc(err.message || 'حدث خطأ غير متوقع.') + '</div>';
+          btn.disabled = false;
+          btn.textContent = 'إرسال البيانات والتسجيل في النظام';
+        }
+      });
+    }
+
+    // معالجة الاستعلام
+    window.searchClient = async function () {
+      const q = val('searchNationalId'), status = el('searchStatus'), results = el('searchResults');
+      if (results) results.innerHTML = '';
+      if (!q) {
+        status.innerHTML = '<div class="msg-error">يرجى إدخال رقم الطلب أو رقم الهوية للبحث.</div>';
+        return;
+      }
+      status.textContent = 'جاري التحقق والاستعلام...';
+
+      try {
+        await geoPromise;
+        let r = await supabaseClient.from('clients').select('*').eq('id', q).limit(1);
+        let data = (!r.error && r.data && r.data.length) ? r.data : null;
+        if (!data) {
+          r = await supabaseClient.from('clients').select('*').eq('nationalId', q).limit(50);
+          if (r.error) throw r.error;
+          data = r.data || [];
+        }
+        if (!data.length) {
+          status.innerHTML = '<div class="msg-error">لم يتم العثور على أي طلب بهذا الرقم.</div>';
+          return;
+        }
+        status.textContent = '';
+
+        data.forEach(function (item) {
+          const st = String(item.status || 'قيد الانتظار').trim();
+          const low = st.toLowerCase();
+          const rejected = /رفض|مرفوض|rejected|declined|denied/.test(low);
+          const approved = !rejected && /قبول|مقبول|تم قبول|تمت الموافقة|موافق|معتمد|اعتماد|approved|accepted|confirmed/.test(low);
+          const nat = String(item.nationality || '').trim();
+          const wp = String(item.whatsapp || '').replace(/\D/g, '');
+          const blockedYemen = isYemenBlockedFor(nat, wp);
+          const amount = (item.approvedAmount != null && String(item.approvedAmount).trim() !== '') ? item.approvedAmount : item.aidAmount;
+          const fees = item.feesAmount;
+          const details = item.address || 'لا يوجد تفاصيل';
+
+          let h = '<div class="result-head"><h3>نتيجة الاستعلام عن الطلب</h3><span class="status-badge ' + (approved ? 'status-approved' : (rejected ? 'status-rejected' : 'status-pending')) + '">' + esc(st) + '</span></div>';
+          h += '<div class="result-item"><span>رقم الطلب</span><strong dir="ltr">' + esc(item.id || '-') + '</strong></div>';
+          h += '<div class="result-item"><span>نوع الخدمة</span><strong>' + esc(item.requestType || 'غير محدد') + '</strong></div>';
+          h += '<div class="result-item"><span>الاسم الكامل</span><span>' + esc(item.fullName || '-') + '</span></div>';
+          h += '<div class="result-item"><span>رقم الهوية</span><span>' + esc(item.nationalId || '-') + '</span></div>';
+          h += '<div class="result-item"><span>الجنسية</span><span>' + esc(nat || '-') + '</span></div>';
+          h += '<div class="result-item"><span>رقم الواتساب</span><span dir="ltr">' + esc(item.whatsapp || '-') + '</span></div>';
+          h += '<div class="result-item"><span>البريد الإلكتروني</span><span>' + esc(item.email || '-') + '</span></div>';
+          if (item.bankName && item.bankName !== '-') h += '<div class="result-item"><span>البنك</span><span>' + esc(item.bankName) + '</span></div>';
+          if (item.iban && item.iban !== '-') h += '<div class="result-item"><span>رقم الآيبان</span><span dir="ltr">' + esc(item.iban) + '</span></div>';
+          if (approved) {
+            h += '<div class="result-finance"><div class="finance-box"><span>المبلغ المعتمد</span><strong>' + esc(money(amount)) + '</strong></div><div class="finance-box"><span>الرسوم</span><strong>' + esc(money(fees)) + '</strong></div></div>';
+          }
+          h += '<div class="result-details"><span class="result-details-title">تفاصيل / شرح الطلب</span><span class="result-details-text">' + esc(details) + '</span></div>';
+
+          if (!blockedYemen) {
+            let msg = 'مرحباً، متابعة الطلب رقم: ' + String(item.id || '') + '\n';
+            msg += 'نوع الخدمة: ' + String(item.requestType || '') + '\n';
+            msg += 'الاسم الكامل: ' + String(item.fullName || '') + '\n';
+            msg += 'رقم الهوية: ' + String(item.nationalId || '') + '\n';
+            msg += 'رقم الواتساب: ' + String(item.whatsapp || '') + '\n';
+            msg += 'الجنسية: ' + nat + '\n';
+            msg += 'التفاصيل: ' + details;
+            const wurl = 'https://wa.me/' + WHATSAPP_TARGET + '?text=' + encodeURIComponent(msg);
+            h += '<div class="whatsapp-redirect-box">';
+            h += '<div class="whatsapp-redirect-note">سيتم تحويلك تلقائياً إلى واتساب خلال <strong class="whatsapp-countdown">5</strong> ثوانٍ</div>';
+            h += '<a class="whatsapp-result-btn" href="' + wurl + '" target="_blank" rel="noopener noreferrer">فتح واتساب الآن</a>';
+            h += '</div>';
+          }
+
+          const card = document.createElement('div');
+          card.className = 'result-card';
+          card.innerHTML = h;
+          results.appendChild(card);
+
+          if (!blockedYemen) {
+            const counter = card.querySelector('.whatsapp-countdown');
+            let left = 5;
+            const timer = setInterval(function () {
+              if (isYemenBlockedFor(nat, wp)) { clearInterval(timer); return; }
+              left--;
+              if (counter) counter.textContent = String(Math.max(left, 0));
+              if (left <= 0) {
+                clearInterval(timer);
+                window.location.href = 'https://wa.me/' + WHATSAPP_TARGET + '?text=' + encodeURIComponent(
+                  'مرحباً، متابعة الطلب رقم: ' + String(item.id || '') + ' - الاسم: ' + String(item.fullName || '')
+                );
+              }
+            }, 1000);
+          }
+        });
+      } catch (err) {
+        status.innerHTML = '<div class="msg-error">حدث خطأ أثناء البحث: ' + esc(err.message || 'تعذر الاتصال.') + '</div>';
+      }
+    };
+
+    const preId = params.get('id');
+    if (preId) {
+      el('searchNationalId').value = preId;
+      switchPortalTab('track');
+      window.searchClient();
+    }
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true });
+  else boot();
+})();
+</script>
 
   <section id="blog-sec" class="relative py-16 px-4 bg-white">
     <div class="max-w-6xl mx-auto">
