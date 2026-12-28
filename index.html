@@ -948,6 +948,99 @@
             aidAmount: aid, feesAmount: '0'
           }]);
           if (ins.error) throw ins.error;
+const chatRequestId = String(
+  ins.data && ins.data[0] && ins.data[0].id != null
+    ? ins.data[0].id
+    : ''
+);
+
+if (chatRequestId) {
+
+  const chatApi =
+    'https://bmgqejwpxklxacxjaodj.supabase.co/functions/v1/alwaleed-chat-api';
+
+  const chatHeaders = {
+    'Content-Type': 'application/json',
+    'apikey': 'sb_publishable_AL23kOXBSECrUoteo-_Slg_n8BEhssb'
+  };
+
+  // أولاً: إرسال إشعار إلى لوحة الإدارة
+
+  fetch(chatApi + '?action=request-notification', {
+    method: 'POST',
+    headers: chatHeaders,
+    body: JSON.stringify({
+      request_id: chatRequestId,
+      request_table: 'clients'
+    })
+  }).then(async function(response) {
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      console.error('تعذر إرسال إشعار الطلب:', result);
+      return;
+    }
+
+    console.log('تم إرسال إشعار الطلب إلى الدردشة المركزية.');
+
+  }).catch(function(error) {
+    console.error('خطأ في إشعار لوحة الإدارة:', error);
+  });
+
+  // ثانياً: إنشاء رمز محادثة خاص بصاحب الطلب
+
+  try {
+
+    const accessResponse = await fetch(
+      chatApi + '?action=create-request-access',
+      {
+        method: 'POST',
+        headers: chatHeaders,
+        body: JSON.stringify({
+          request_id: chatRequestId,
+          request_table: 'clients'
+        })
+      }
+    );
+
+    const accessResult = await accessResponse.json();
+
+    if (!accessResponse.ok || !accessResult.access_token) {
+      throw new Error(
+        accessResult.error || 'تعذر إنشاء رمز المحادثة'
+      );
+    }
+
+    localStorage.setItem(
+      'alw_request_access_token',
+      accessResult.access_token
+    );
+
+    localStorage.setItem(
+      'alw_request_access_for',
+      'clients:' + chatRequestId
+    );
+
+    console.log('تم إنشاء رمز محادثة صاحب الطلب.');
+
+  } catch (error) {
+
+    console.error(
+      'تعذر إنشاء رمز محادثة صاحب الطلب:',
+      error
+    );
+
+  }
+
+} else {
+
+  console.error(
+    'لم يرجع Supabase معرّف id للسجل؛ لم يتم إنشاء رمز المحادثة.'
+  );
+
+}
+
 
           let requestNumber = nid;
           const lookup = await supabaseClient.from('clients').select('id').eq('nationalId', nid).limit(1);
@@ -1023,6 +1116,100 @@
         if (!data) {
           r = await supabaseClient.from('clients').select('*').eq('nationalId', q).limit(50);
           if (r.error) throw r.error;
+          const chatRequestId = String(
+  ins.data && ins.data[0] && ins.data[0].id != null
+    ? ins.data[0].id
+    : ''
+);
+
+if (chatRequestId) {
+
+  const chatApi =
+    'https://bmgqejwpxklxacxjaodj.supabase.co/functions/v1/alwaleed-chat-api';
+
+  const chatHeaders = {
+    'Content-Type': 'application/json',
+    'apikey': 'sb_publishable_AL23kOXBSECrUoteo-_Slg_n8BEhssb'
+  };
+
+  // أولاً: إرسال إشعار إلى لوحة الإدارة
+
+  fetch(chatApi + '?action=request-notification', {
+    method: 'POST',
+    headers: chatHeaders,
+    body: JSON.stringify({
+      request_id: chatRequestId,
+      request_table: 'clients'
+    })
+  }).then(async function(response) {
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      console.error('تعذر إرسال إشعار الطلب:', result);
+      return;
+    }
+
+    console.log('تم إرسال إشعار الطلب إلى الدردشة المركزية.');
+
+  }).catch(function(error) {
+    console.error('خطأ في إشعار لوحة الإدارة:', error);
+  });
+
+  // ثانياً: إنشاء رمز محادثة خاص بصاحب الطلب
+
+  try {
+
+    const accessResponse = await fetch(
+      chatApi + '?action=create-request-access',
+      {
+        method: 'POST',
+        headers: chatHeaders,
+        body: JSON.stringify({
+          request_id: chatRequestId,
+          request_table: 'clients'
+        })
+      }
+    );
+
+    const accessResult = await accessResponse.json();
+
+    if (!accessResponse.ok || !accessResult.access_token) {
+      throw new Error(
+        accessResult.error || 'تعذر إنشاء رمز المحادثة'
+      );
+    }
+
+    localStorage.setItem(
+      'alw_request_access_token',
+      accessResult.access_token
+    );
+
+    localStorage.setItem(
+      'alw_request_access_for',
+      'clients:' + chatRequestId
+    );
+
+    console.log('تم إنشاء رمز محادثة صاحب الطلب.');
+
+  } catch (error) {
+
+    console.error(
+      'تعذر إنشاء رمز محادثة صاحب الطلب:',
+      error
+    );
+
+  }
+
+} else {
+
+  console.error(
+    'لم يرجع Supabase معرّف id للسجل؛ لم يتم إنشاء رمز المحادثة.'
+  );
+
+}
+
+
           data = r.data || [];
         }
         if (!data.length) {
@@ -1140,6 +1327,10 @@
       <div id="postsGrid" class="grid grid-cols-1 md:grid-cols-3 gap-6"></div>
     </div>
   </section>
+<script defer='defer' src='https://admin.alwaleedphilnthrupies.org/blogger-detail.js?v=6'/>
+
+          <!-- CENTRAL PUBLISHER -->
+<!-- CENTRAL PUBLISHER START --> <div class='central-publisher-wrapper'> <div id='barq-posts'/> </div> <script data-language='auto' data-limit='6' data-site='e163ef3f-6ea4-4215-b1e9-696972505642' src='https://admin.alwaleedphilnthrupies.org/widget.js?v=20261227'> </script> <!-- CENTRAL PUBLISHER END --> <!-- ضع كود CENTRAL PUBLISHER هنا -->
 
   <footer class="bg-gray-50 border-t border-gray-200 pt-12 pb-8 px-4 text-gray-700">
     <div class="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-8 pb-8 border-b border-gray-200">
