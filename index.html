@@ -758,108 +758,10 @@
       <div id="searchResults"></div>
     </div>
   </section>
-
-
 </main>
 
-<style>
-.alw-chat-float {
-  position: fixed !important;
-  bottom: 22px !important;
-  left: 20px !important;
-  z-index: 2147483647 !important;
-  display: flex !important;
-  align-items: center;
-  justify-content: center;
-  background: #087b45 !important;
-  color: #fff !important;
-  padding: 13px 20px !important;
-  border-radius: 40px !important;
-  font-size: 15px !important;
-  font-weight: bold !important;
-  text-decoration: none !important;
-  box-shadow: 0 4px 15px rgba(0,0,0,.25);
-  visibility: visible !important;
-  opacity: 1 !important;
-}
-
-.alw-chat-float:hover {
-  background: #056638 !important;
-  color: #fff !important;
-}
-</style>
-
-<a class='alw-chat-float' href='https://chat.waleedphalinthropies.com/customer/chat.html'>
-  💬 راسلنا الآن
-</a>
-  <script>
-    //<![CDATA[
-(function () {
-  'use strict';
-
-  const CHAT_HOST = 'chat.waleedphalinthropies.com';
-  const CHAT_PATH = '/customer/chat.html';
-
-  document.addEventListener('click', function (event) {
-
-    const link = event.target.closest('a[href]');
-    if (!link) return;
-
-    let target;
-
-    try {
-      target = new URL(link.href, window.location.href);
-    } catch (error) {
-      return;
-    }
-
-    if (
-      target.hostname !== CHAT_HOST ||
-      target.pathname !== CHAT_PATH
-    ) return;
-
-    const token = localStorage.getItem(
-      'alw_request_access_token'
-    );
-
-    if (token) {
-      target.searchParams.set('chat_token', token);
-      link.href = target.href;
-    }
-
-  }, true);
-
-  // تحديث رابط الزر عند تحميل الصفحة إذا كان الرمز موجوداً
-
-  document.querySelectorAll('a[href]').forEach(function (link) {
-
-    try {
-
-      const target = new URL(link.href, window.location.href);
-
-      if (
-        target.hostname === CHAT_HOST &&
-        target.pathname === CHAT_PATH
-      ) {
-
-        const token = localStorage.getItem(
-          'alw_request_access_token'
-        );
-
-        if (token) {
-          target.searchParams.set('chat_token', token);
-          link.href = target.href;
-        }
-
-      }
-
-    } catch (error) {}
-
-  });
-
-})();//]]>
-</script>
-<script defer='defer' src='https://admin.alwaleedphilnthrupies.org/blogger-detail.js?v=6'/>
+<!-- زر الانتقال المباشر إلى صفحة الدردشة -->
+<button class="live-chat-fab" type="button" onclick="goToLiveChat()">💬 دردشة مباشرة</button>
 
 <script>
 (function () {
@@ -1046,99 +948,6 @@
             aidAmount: aid, feesAmount: '0'
           }]);
           if (ins.error) throw ins.error;
-const chatRequestId = String(
-  ins.data && ins.data[0] && ins.data[0].id != null
-    ? ins.data[0].id
-    : ''
-);
-
-if (chatRequestId) {
-
-  const chatApi =
-    'https://bmgqejwpxklxacxjaodj.supabase.co/functions/v1/alwaleed-chat-api';
-
-  const chatHeaders = {
-    'Content-Type': 'application/json',
-    'apikey': 'sb_publishable_AL23kOXBSECrUoteo-_Slg_n8BEhssb'
-  };
-
-  // أولاً: إرسال إشعار إلى لوحة الإدارة
-
-  fetch(chatApi + '?action=request-notification', {
-    method: 'POST',
-    headers: chatHeaders,
-    body: JSON.stringify({
-      request_id: chatRequestId,
-      request_table: 'clients'
-    })
-  }).then(async function(response) {
-
-    const result = await response.json();
-
-    if (!response.ok) {
-      console.error('تعذر إرسال إشعار الطلب:', result);
-      return;
-    }
-
-    console.log('تم إرسال إشعار الطلب إلى الدردشة المركزية.');
-
-  }).catch(function(error) {
-    console.error('خطأ في إشعار لوحة الإدارة:', error);
-  });
-
-  // ثانياً: إنشاء رمز محادثة خاص بصاحب الطلب
-
-  try {
-
-    const accessResponse = await fetch(
-      chatApi + '?action=create-request-access',
-      {
-        method: 'POST',
-        headers: chatHeaders,
-        body: JSON.stringify({
-          request_id: chatRequestId,
-          request_table: 'clients'
-        })
-      }
-    );
-
-    const accessResult = await accessResponse.json();
-
-    if (!accessResponse.ok || !accessResult.access_token) {
-      throw new Error(
-        accessResult.error || 'تعذر إنشاء رمز المحادثة'
-      );
-    }
-
-    localStorage.setItem(
-      'alw_request_access_token',
-      accessResult.access_token
-    );
-
-    localStorage.setItem(
-      'alw_request_access_for',
-      'clients:' + chatRequestId
-    );
-
-    console.log('تم إنشاء رمز محادثة صاحب الطلب.');
-
-  } catch (error) {
-
-    console.error(
-      'تعذر إنشاء رمز محادثة صاحب الطلب:',
-      error
-    );
-
-  }
-
-} else {
-
-  console.error(
-    'لم يرجع Supabase معرّف id للسجل؛ لم يتم إنشاء رمز المحادثة.'
-  );
-
-}
-
 
           let requestNumber = nid;
           const lookup = await supabaseClient.from('clients').select('id').eq('nationalId', nid).limit(1);
@@ -1332,7 +1141,6 @@ if (chatRequestId) {
     </div>
   </section>
 
-
   <footer class="bg-gray-50 border-t border-gray-200 pt-12 pb-8 px-4 text-gray-700">
     <div class="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-8 pb-8 border-b border-gray-200">
       <div class="bg-white p-6 rounded-2xl border">
@@ -1360,7 +1168,9 @@ if (chatRequestId) {
     </div>
   </footer>
 
- <style>
+
+
+<style>
 .alw-chat-float {
   position: fixed !important;
   bottom: 22px !important;
@@ -1457,7 +1267,6 @@ if (chatRequestId) {
 
 })();//]]>
 </script>
-<script defer='defer' src='https://admin.alwaleedphilnthrupies.org/blogger-detail.js?v=6'/>
   <script>
     const urlParams = new URLSearchParams(window.location.search);
     let LANG = urlParams.get('lang') === 'en' ? 'en' : 'ar';
